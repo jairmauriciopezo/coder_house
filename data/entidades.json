@@ -1,6 +1,6 @@
 {
   "_instrucciones": [
-    "Canales oficiales de entidades peruanas. LO CARGA EL AUTOR A MANO.",
+    "Canales oficiales de entidades peruanas y argentinas. LO CARGA EL AUTOR A MANO.",
     "Cada dominio y cada número se verifica contra la fuente oficial de la entidad antes de escribirlo acá.",
     "NUNCA completar un dominio por memoria, inferencia o búsqueda: un dominio equivocado hace que el detector apruebe justo lo que debería marcar en rojo.",
     "Si una entidad no está en esta lista, el sistema lo dice; no asume que el enlace es válido.",
@@ -11,15 +11,215 @@
   "_ejemplo": {
     "id": "identificador-corto-sin-espacios",
     "nombre": "Nombre completo de la entidad",
-    "alias": ["formas en que la gente la nombra en un mensaje", "siglas"],
+    "alias": [
+      "formas en que la gente la nombra en un mensaje",
+      "siglas",
+      "remitentes alfanuméricos de SMS",
+      "shortcodes"
+    ],
     "tipo": "banco | entidad-estatal | empresa | otro",
-    "dominios": ["dominio-oficial.pe", "otro-dominio-oficial.com.pe"],
-    "telefonos": ["número oficial de atención"],
+    "dominios": [
+      "dominio-oficial.pe",
+      "otro-dominio-oficial.com.pe"
+    ],
+    "telefonos": [
+      "número oficial de atención",
+      "número verificado de WhatsApp"
+    ],
     "_verificado": {
       "fuente": "URL de la página oficial donde se comprobó el dato",
       "fecha": "AAAA-MM-DD"
     }
   },
 
-  "entidades": []
+  "entidades": [
+    {
+      "id": "pe-bcp",
+      "nombre": "Banco de Crédito del Perú",
+      "alias": [
+        "BCP",
+        "Banco de Credito",
+        "ViaBCP",
+        "BCP Comunica"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "viabcp.com",
+        "dineroalinstante.viabcp.com",
+        "mitarjetabcp.viabcp.com"
+      ],
+      "telefonos": [
+        "(01) 311-9898",
+        "+51 993119898",
+        "+51 943228167"
+      ],
+      "_verificado": {
+        "fuente": "https://www.viabcp.com/ayuda-bcp/operaciones-digitales/cuales-numeros-oficiales-whatsapp-bcp",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "pe-interbank",
+      "nombre": "Banco Internacional del Perú S.A.A.",
+      "alias": [
+        "Interbank",
+        "Interbank Peru",
+        "AVI",
+        "311"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "interbank.pe",
+        "interbankbenefit.pe",
+        "shopstar.pe",
+        "plin.pe"
+      ],
+      "telefonos": [
+        "(01) 311-9000",
+        "0-801-00802",
+        "(01) 311-9037",
+        "+51 993119000",
+        "+51 993119957",
+        "+51 993119040",
+        "+51 993112345",
+        "+51 993119086"
+      ],
+      "_verificado": {
+        "fuente": "https://interbank.pe/canales-oficiales",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "pe-bbva",
+      "nombre": "Banco BBVA Perú",
+      "alias": [
+        "BBVA",
+        "BBVA Continental",
+        "BBVA Peru"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "bbva.pe"
+      ],
+      "telefonos": [
+        "(01) 595-0000"
+      ],
+      "_verificado": {
+        "fuente": "https://www.bbva.pe/personas/canales-de-atencion/contactanos.html",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "pe-yape",
+      "nombre": "Yape BCP",
+      "alias": [
+        "Yape",
+        "Yape BCP",
+        "Yape Oficial"
+      ],
+      "tipo": "otro",
+      "dominios": [
+        "yape.com.pe"
+      ],
+      "telefonos": [
+        "+51 939339299",
+        "1820"
+      ],
+      "_verificado": {
+        "fuente": "https://www.yape.com.pe/preguntas-frecuentes/temas-urgentes/cual-es-el-numero-de-contacto-de-yape",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "ar-santander",
+      "nombre": "Banco Santander Argentina",
+      "alias": [
+        "Santander",
+        "Santander Argentina",
+        "Santander Rio",
+        "Santi"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "santander.com.ar"
+      ],
+      "telefonos": [
+        "0800-666-0330",
+        "+54 9 11 2206-8200"
+      ],
+      "_verificado": {
+        "fuente": "https://www.santander.com.ar/personas/canales-de-atencion/ciberseguridad",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "ar-galicia",
+      "nombre": "Banco Galicia",
+      "alias": [
+        "Galicia",
+        "Banco Galicia",
+        "Gala"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "galicia.ar"
+      ],
+      "telefonos": [
+        "0810-444-6500",
+        "0800-888-4254",
+        "+54 9 11 4439 8558"
+      ],
+      "_verificado": {
+        "fuente": "https://www.galicia.ar/personas/telefonos-utiles",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "ar-banco-provincia",
+      "nombre": "Banco de la Provincia de Buenos Aires",
+      "alias": [
+        "Banco Provincia",
+        "BAPRO",
+        "Cuenta DNI",
+        "BIP Movil",
+        "PIA"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "bancoprovincia.com.ar"
+      ],
+      "telefonos": [
+        "0810-222-2776",
+        "0810-122-0333",
+        "0810-666-2364",
+        "+54 9 11 2821-6222"
+      ],
+      "_verificado": {
+        "fuente": "https://www.bancoprovincia.com.ar/CDN/Get/Contacto_Atencion_Usuario_Servicios_Financieros",
+        "fecha": "2026-08-22"
+      }
+    },
+    {
+      "id": "ar-bbva",
+      "nombre": "BBVA Argentina",
+      "alias": [
+        "BBVA",
+        "BBVA Frances",
+        "BBVA Argentina"
+      ],
+      "tipo": "banco",
+      "dominios": [
+        "bbva.com.ar"
+      ],
+      "telefonos": [
+        "0800-333-0303",
+        "0800-999-0303",
+        "+54 9 11 3694 2421"
+      ],
+      "_verificado": {
+        "fuente": "https://www.bbva.com.ar/personas/informacion-al-usuario-financiero.html",
+        "fecha": "2026-08-22"
+      }
+    }
+  ]
 }

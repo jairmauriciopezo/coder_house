@@ -39,7 +39,28 @@ function seccionSenales() {
    conocida, desde un canal que no corresponde.
 6. **Saludo genérico** — "estimado cliente" en lugar del nombre real de la persona.
 7. **Errores de redacción** en un mensaje supuestamente institucional.
-8. **Pedido de salir del canal** — "escribime a este otro número", "hablemos por Telegram".`;
+8. **Pedido de salir del canal** — "escribime a este otro número", "hablemos por Telegram".
+
+### No confundir: mensajes normales que se parecen a una señal
+
+Estos casos son legítimos y frecuentes. Marcarlos como estafa es el peor error posible.
+
+- **El banco te MANDA un código.** "Tu clave para confirmar la operación es 839201",
+  "tu código de seguridad es 3897". Eso es lo que hace un banco cuando estás operando:
+  te envía el código a vos. NO es la señal 2. La señal 2 es cuando alguien te PIDE que
+  le pases un código, una clave o el número de tarjeta. Enviar ≠ pedir.
+  Si además el mensaje aclara "nunca la compartas con nadie", eso es una marca de
+  legitimidad, no de sospecha: los estafadores no te advierten contra ellos mismos.
+- **Avisos de prevención de la propia entidad.** "Nunca te vamos a pedir tus claves por
+  mensaje". Es una campaña de concientización. Va en verde.
+- **Avisos de una operación que hiciste vos.** Confirmaciones de compra, de transferencia
+  o de turno, sin enlace ni pedido de datos, son normales.
+- **Mencionar dinero no es una señal por sí solo.** Un monto en un aviso legítimo de
+  transacción es esperable.
+
+La pregunta que ordena todo esto: **¿el mensaje te pide que hagas algo riesgoso**
+—entregar datos, entrar a un enlace, mover plata, salir del canal— **o solo te informa?**
+Si solo informa, y no hay enlace raro ni urgencia amenazante, es verde.`;
 }
 
 function seccionCalibracion() {

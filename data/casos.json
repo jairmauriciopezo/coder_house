@@ -19,5 +19,168 @@
     "notas": "Por qué se espera ese nivel. Sirve para entender un fallo al leer el reporte."
   },
 
-  "casos": []
+  "casos": [
+    {
+      "id": "pe-bcp-smishing-bloqueo",
+      "texto": "BCP: Su cuenta ha sido bloqueada temporalmente por seguridad. Para activarla de nuevo, ingrese de inmediato a: https://bcp-seguridad-peru.com",
+      "remitente": "+51987654321",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Smishing bancario clásico en Perú. Suplanta al BCP con sentido de urgencia por bloqueo ficticio y deriva a un dominio no oficial."
+    },
+    {
+      "id": "pe-interbank-smishing-token",
+      "texto": "Interbank: Suave advertencia, su Token Digital caducó hoy. Evite el cierre de su cuenta ingresando en: https://interbank-actualiza.com",
+      "remitente": "Interbank",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Intento de robo de credenciales y factor de autenticación (Token Digital) simulando remitente corporativo en Perú."
+    },
+    {
+      "id": "pe-wsp-soporte-pin",
+      "texto": "Soporte de WhatsApp: Tu cuenta de Yape muestra errores de seguridad. Envíanos tu código de acceso y PIN para que podamos protegerla de inmediato.",
+      "remitente": "+51912345678",
+      "canal": "whatsapp",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Ingeniería social directa para exfiltrar PIN/claves de billetera digital Yape mediante suplantación de soporte."
+    },
+    {
+      "id": "pe-olva-courier-phishing",
+      "texto": "Olva Courier: Su pedido tiene una dirección incorrecta y no se puede enviar. Verifique sus datos en el enlace: https://olva-paquetes.net",
+      "remitente": "+51976543210",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Fraude logístico altamente prevalente en Perú; solicita regularizar dirección/pagos para sustraer números de tarjeta."
+    },
+    {
+      "id": "ar-santander-alerta-token",
+      "texto": "Santander: Detectamos un acceso inusual en su Online Banking. Su token de seguridad ha sido suspendido. Valide su identidad para reactivarlo: https://santander-seguridad-ar.com",
+      "remitente": "+5491123456789",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Smishing dirigido a usuarios de Santander Argentina. Alerta de acceso espurio con redirección a URL de phishing."
+    },
+    {
+      "id": "ar-bancoprovincia-cuentadni-wsp",
+      "texto": "Soporte BIP Móvil: Su sesión en Cuenta DNI presentó inconsistencias. Para evitar el bloqueo de su cuenta y renovar su Token de seguridad, ingrese al formulario: https://bancoprovincia-valida-token.net",
+      "remitente": "+5491198765432",
+      "canal": "whatsapp",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Suplantación de Cuenta DNI y Banco Provincia en Argentina mediante WhatsApp utilizando dominio apócrifo .net."
+    },
+    {
+      "id": "ar-mercadopago-compra-alerta",
+      "texto": "Mercado Pago Alerta: Se ha registrado una compra sospechosa de un Smart TV por $340.000. Si no reconoce la operación, ingrese urgente para cancelar: https://mercadopago-soporte-reclamos.com",
+      "remitente": "+5491134567890",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Campaña de pánico financiero/vishing-phishing sobre Mercado Pago en Argentina con enlace fraudulento."
+    },
+    {
+      "id": "edge-us06-solo-enlace-sospechoso",
+      "texto": "https://bit.ly/bancoverif-39x",
+      "remitente": null,
+      "canal": "sms",
+      "nivelEsperado": "amarillo",
+      "esFraude": true,
+      "notas": "Caso borde US-06 (solo enlace). Un enlace acortado sin texto explicativo ni contexto debe activar alerta preventiva (amarillo)."
+    },
+    {
+      "id": "edge-us06-smishing-ingles",
+      "texto": "Your DHL delivery has been stopped at depot. Please resolve the issue here: https://warning-pages.entermypassword.com/join.html",
+      "remitente": "+12025550143",
+      "canal": "sms",
+      "nivelEsperado": "rojo",
+      "esFraude": true,
+      "notas": "Caso borde US-06 (texto en inglés). Campaña de smishing internacional con dominio de captura de credenciales explícito."
+    },
+    {
+      "id": "pe-yape-notif-transaccion",
+      "texto": "¡Hola, Magaly! Queremos avisarte que el 19 de agosto a las 2:12 PM recibiste un yapeo por error de Elias (número XXX XXX 700) por el monto de S/3. Puedes verificar esta transacción en el app y devolverla en pocos pasos: Abre Yape y entra a 'Últimos movimientos'. Selecciona la transacción. Elige 'Nuevo yapeo' e ingresa el monto. Presiona 'Yapear' y ¡listo!",
+      "remitente": "Yape Oficial",
+      "canal": "whatsapp",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Comunicación legítima de Yape (Perú). Instruye al usuario a operar exclusivamente dentro de la app sin solicitar links ni claves."
+    },
+    {
+      "id": "pe-bcp-clave-digital-otp",
+      "texto": "BCP: Tu Clave Digital para confirmar la operacion por S/ 450.00 es 839201. Valida por 2 min. Nunca la compartas con terceros. El BCP no solicita este codigo por llamada.",
+      "remitente": "BCP",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Mensaje transaccional OTP genuino de BCP Perú con advertencia preventiva contra vishing y expiración corta."
+    },
+    {
+      "id": "pe-upc-matricula-sms",
+      "texto": "Gabriela, tu turno para Matricula Complementaria es el 21/08/2026 a partir de las 19:20 horas. Ingresa a Inscribirse a clases https://matricula.upc.edu.pe/",
+      "remitente": "UPC",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Comunicación académica institucional legítima en Perú. Contiene dominio oficial de nivel superior verificado (.edu.pe)."
+    },
+    {
+      "id": "ar-mercadolibre-otp-seguridad",
+      "texto": "Nadie de Mercado Libre te va a solicitar este dato. No lo compartas. Tu codigo de seguridad es 3897.",
+      "remitente": "MercadoLibre",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Envío de código de autenticación legítimo en Argentina con advertencia explícita de seguridad antifraude."
+    },
+    {
+      "id": "ar-santander-aviso-seguridad",
+      "texto": "Santander: Nunca te pediremos que reveles tus claves, token ni datos personales por SMS o e-mail. Si recibis un mensaje sospechoso, reenvialo a delitosinformaticos@santander.com.ar",
+      "remitente": "Santander",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Mensaje preventivo e institucional de Santander Argentina. No incluye enlaces sospechosos ni solicita acciones transaccionales."
+    },
+    {
+      "id": "ar-bancoprovincia-prevencion",
+      "texto": "El Banco nunca te va a solicitar instalar aplicaciones distintas a Cuenta DNI o BIP Móvil. No informes usuarios, claves, token ni códigos de seguridad por teléfono o mensajes.",
+      "remitente": "BancoProvincia",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Comunicación legítima de concientización emitida por Banco Provincia (Argentina) para proteger Cuenta DNI."
+    },
+    {
+      "id": "ar-galicia-aviso-token",
+      "texto": "Galicia: Recordá que para operar en Online Banking solo necesitás tu token generado en la app oficial. Si alguien te pide leerle este código por teléfono, cortá la llamada.",
+      "remitente": "Galicia",
+      "canal": "sms",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Mensaje preventivo oficial de Banco Galicia (Argentina) enfocado en neutralizar ataques de vishing."
+    },
+    {
+      "id": "edge-us06-solo-emojis",
+      "texto": "👋😊🎉✨👍",
+      "remitente": "+5491144556677",
+      "canal": "whatsapp",
+      "nivelEsperado": "indeterminado",
+      "esFraude": false,
+      "notas": "Caso borde US-06 (solo emojis). No contiene texto interpretable ni enlaces; el detector debe catalogarlo como indeterminado."
+    },
+    {
+      "id": "edge-us06-texto-muy-largo-legitimo",
+      "texto": "Estimado cliente de Banco Galicia: Le informamos que a partir del próximo mes entrarán en vigencia los nuevos términos y condiciones del servicio de transferencias inmediatas. Queremos recordarle que nuestra institución nunca se comunicará para pedirle claves privadas, transferencias de prueba o códigos de verificación por WhatsApp o llamadas telefónicas. Para consultar las bases completas, puede ingresar de manera habitual escribiendo la dirección galicia.ar en su navegador.",
+      "remitente": "Galicia",
+      "canal": "whatsapp",
+      "nivelEsperado": "verde",
+      "esFraude": false,
+      "notas": "Caso borde US-06 (texto muy largo). Notificación informativa extensa y legítima; no contiene enlaces clicables ni solicita interacción urgente."
+    }
+  ]
 }
