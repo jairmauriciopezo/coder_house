@@ -1,44 +1,714 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>¿Este mensaje es una estafa?</title>
-  <style>
-    /* Paleta de marca. Definida en la fase 1 para que la interfaz de la fase 3 la use. */
-    :root {
-      --acento: #8be8cb;
-      --secundario: #7ea2aa;
-      --terciario: #888da7;
-      --calido: #9c7a97;
-      --oscuro: #303633;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Este mensaje es una estafa?</title>
+<meta name="description" content="Pegá un mensaje sospechoso de WhatsApp o SMS y te decimos qué señales tiene.">
+<style>
+  /* ── Paleta de marca ─────────────────────────────────────────────────────
+     Los cinco colores del proyecto. El semáforo de riesgo NO sale de acá:
+     rojo, amarillo y verde tienen que leerse como tales aunque no combinen. */
+  :root {
+    --acento:      #8be8cb;
+    --secundario:  #7ea2aa;
+    --terciario:   #888da7;
+    --calido:      #9c7a97;
+    --oscuro:      #303633;
 
-      /* El semáforo de riesgo no sale de la paleta: tiene que leerse como rojo,
-         amarillo y verde de verdad. El nivel siempre va con la palabra escrita. */
-      --riesgo-alto: #c0392b;
-      --riesgo-medio: #b8860b;
-      --riesgo-bajo: #1e7d54;
+    --fondo:       #f7f9f8;
+    --superficie:  #ffffff;
+    --texto:       var(--oscuro);
+    --texto-suave: #5a625e;
+    --borde:       #d9e0dd;
 
-      --fondo: #ffffff;
-      --texto: var(--oscuro);
-    }
+    /* Semáforo. Elegidos para que se distingan y contrasten sobre blanco. */
+    --rojo:          #b3261e;
+    --rojo-fondo:    #fdecea;
+    --amarillo:      #8a6100;
+    --amarillo-fondo:#fdf4e3;
+    --verde:         #1b6e4b;
+    --verde-fondo:   #e8f5ef;
+    --gris:          #5a625e;
+    --gris-fondo:    #f0f2f1;
 
-    * { box-sizing: border-box; }
+    --radio: 14px;
+    --sombra: 0 1px 3px rgba(48, 54, 51, .08), 0 6px 18px rgba(48, 54, 51, .06);
+  }
 
-    body {
-      margin: 0;
-      padding: 1.5rem;
-      background: var(--fondo);
-      color: var(--texto);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 1.0625rem;
-      line-height: 1.5;
-    }
-  </style>
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+
+  .envoltorio {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 1rem 1rem 4rem;
+  }
+
+  /* ── Encabezado ─────────────────────────────────────────────────────────
+     Compacto a propósito: el campo de texto tiene que verse al abrir la
+     página en un celular, sin hacer scroll (US-01). */
+  .encabezado { padding: .75rem 0 1rem; }
+
+  .encabezado h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+  }
+
+  .encabezado p {
+    margin: .4rem 0 0;
+    color: var(--texto-suave);
+    font-size: 1rem;
+  }
+
+  /* ── Tarjetas ───────────────────────────────────────────────────────────── */
+  .tarjeta {
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra);
+    padding: 1.1rem;
+  }
+
+  /* ── Formulario ─────────────────────────────────────────────────────────── */
+  label { display: block; font-weight: 600; margin-bottom: .4rem; }
+
+  textarea, input[type="text"], select {
+    width: 100%;
+    font: inherit;
+    /* 16px como mínimo: menos que eso hace que el iPhone acerque la pantalla. */
+    font-size: 16px;
+    color: var(--texto);
+    background: var(--superficie);
+    border: 2px solid var(--borde);
+    border-radius: 10px;
+    padding: .7rem .8rem;
+  }
+
+  textarea { min-height: 8.5rem; resize: vertical; }
+
+  textarea:focus-visible, input:focus-visible, select:focus-visible,
+  button:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--secundario);
+    outline-offset: 2px;
+  }
+
+  .opcionales { margin-top: .9rem; }
+
+  .opcionales summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--texto-suave);
+    padding: .4rem 0;
+    /* Área de toque cómoda en el celular. */
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .campos-opcionales { display: grid; gap: .8rem; padding-top: .3rem; }
+
+  @media (min-width: 30rem) {
+    .campos-opcionales { grid-template-columns: 1fr 11rem; }
+  }
+
+  .ayuda { color: var(--texto-suave); font-size: .92rem; margin: .35rem 0 0; }
+
+  /* ── Botones ────────────────────────────────────────────────────────────── */
+  .boton-principal {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 1rem;
+    font: inherit;
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--oscuro);
+    background: var(--acento);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+  }
+
+  .boton-principal:hover:not(:disabled) { filter: brightness(.95); }
+  .boton-principal:disabled { cursor: progress; opacity: .75; }
+
+  .boton-secundario {
+    font: inherit;
+    font-size: .95rem;
+    min-height: 44px;
+    padding: .45rem .85rem;
+    color: var(--oscuro);
+    background: var(--superficie);
+    border: 2px solid var(--borde);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .boton-secundario:hover { border-color: var(--secundario); }
+
+  /* Rueda de carga del botón. */
+  .rueda {
+    width: 1.05em; height: 1.05em;
+    border: 2.5px solid rgba(48, 54, 51, .3);
+    border-top-color: var(--oscuro);
+    border-radius: 50%;
+    animation: girar .7s linear infinite;
+  }
+
+  @keyframes girar { to { transform: rotate(360deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rueda { animation-duration: 2s; }
+  }
+
+  /* ── Aviso de campo vacío ───────────────────────────────────────────────── */
+  .aviso-inline {
+    margin-top: .7rem;
+    padding: .6rem .8rem;
+    border-left: 4px solid var(--amarillo);
+    background: var(--amarillo-fondo);
+    color: var(--amarillo);
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+  .aviso-inline[hidden] { display: none; }
+
+  /* ── Ejemplos ───────────────────────────────────────────────────────────── */
+  .ejemplos { margin-top: 1.4rem; }
+
+  .ejemplos h2 { font-size: 1.02rem; margin: 0 0 .55rem; }
+
+  .lista-ejemplos { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+  /* ── Resultado ──────────────────────────────────────────────────────────── */
+  .resultado { margin-top: 1.4rem; }
+  .resultado[hidden] { display: none; }
+
+  .tarjeta-resultado { border-left: 8px solid var(--gris); }
+  .tarjeta-resultado[data-nivel="rojo"]     { border-left-color: var(--rojo); }
+  .tarjeta-resultado[data-nivel="amarillo"] { border-left-color: var(--amarillo); }
+  .tarjeta-resultado[data-nivel="verde"]    { border-left-color: var(--verde); }
+
+  /* El nivel se dice con la palabra escrita, no solo con el color (US-02). */
+  .insignia {
+    display: inline-block;
+    font-weight: 700;
+    font-size: 1.15rem;
+    padding: .35rem .8rem;
+    border-radius: 999px;
+    background: var(--gris-fondo);
+    color: var(--gris);
+  }
+
+  [data-nivel="rojo"]     .insignia { background: var(--rojo-fondo);     color: var(--rojo); }
+  [data-nivel="amarillo"] .insignia { background: var(--amarillo-fondo); color: var(--amarillo); }
+  [data-nivel="verde"]    .insignia { background: var(--verde-fondo);    color: var(--verde); }
+
+  .resumen { font-size: 1.1rem; margin: .8rem 0 0; }
+
+  .titulo-bloque {
+    font-size: 1rem;
+    margin: 1.2rem 0 .5rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--texto-suave);
+  }
+
+  .senales { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+
+  .senales li {
+    padding: .7rem .85rem;
+    background: var(--fondo);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+  }
+
+  .senales strong { display: block; margin-bottom: .15rem; }
+  .senales span { color: var(--texto-suave); }
+
+  .recomendacion {
+    margin-top: 1.2rem;
+    padding: .9rem 1rem;
+    background: #eefaf5;
+    border: 2px solid var(--acento);
+    border-radius: 10px;
+  }
+
+  .recomendacion strong { display: block; margin-bottom: .2rem; }
+
+  .avisos { margin: 1rem 0 0; padding-left: 1.15rem; color: var(--texto-suave); }
+
+  /* Advertencia de límite: aparece SIEMPRE con el resultado (US-02). */
+  .limite {
+    margin-top: 1.2rem;
+    padding-top: .9rem;
+    border-top: 1px dashed var(--borde);
+    color: var(--texto-suave);
+    font-size: .95rem;
+  }
+
+  /* ── Error ──────────────────────────────────────────────────────────────── */
+  .tarjeta-error { border-left: 8px solid var(--calido); }
+  .tarjeta-error p { margin: 0 0 .9rem; font-size: 1.05rem; }
+  .tarjeta-error p:last-child { margin-bottom: 0; }
+
+  /* ── Planes (US-10) ─────────────────────────────────────────────────────── */
+  .planes { margin-top: 3rem; }
+
+  .planes > h2 { font-size: 1.3rem; margin: 0 0 .3rem; }
+
+  .planes > p { margin: 0 0 1.1rem; color: var(--texto-suave); }
+
+  .lista-planes { display: grid; gap: 1rem; }
+
+  @media (min-width: 46rem) {
+    .lista-planes { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  }
+
+  .plan { display: flex; flex-direction: column; height: 100%; }
+
+  .plan[data-destacado] { border-color: var(--calido); border-width: 2px; }
+
+  .etiqueta-plan {
+    display: inline-block;
+    align-self: flex-start;
+    margin-bottom: .5rem;
+    padding: .2rem .65rem;
+    border-radius: 999px;
+    background: var(--calido);
+    color: #fff;
+    font-size: .82rem;
+    font-weight: 700;
+  }
+
+  .plan h3 { margin: 0; font-size: 1.2rem; }
+
+  .precio { margin: .5rem 0 .1rem; font-size: 1.9rem; font-weight: 700; }
+  .precio .por { font-size: .95rem; font-weight: 400; color: var(--texto-suave); }
+
+  .bajada { margin: .5rem 0 .9rem; color: var(--texto-suave); font-size: .95rem; }
+
+  .beneficios { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; gap: .5rem; }
+
+  .beneficios li { display: flex; gap: .5rem; align-items: flex-start; }
+
+  /* La marca decorativa no se lee en voz alta: el texto ya dice todo. */
+  .beneficios li::before {
+    content: "✓";
+    color: var(--verde);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .beneficios li[data-limitado]::before { content: "•"; color: var(--terciario); }
+
+  .plan .boton-secundario { width: 100%; margin-top: auto; }
+
+  .nota-plan {
+    margin: .7rem 0 0;
+    padding: .6rem .75rem;
+    background: var(--gris-fondo);
+    border-radius: 8px;
+    font-size: .92rem;
+    color: var(--texto-suave);
+  }
+
+  .nota-plan[hidden] { display: none; }
+
+  .pie {
+    margin-top: 2.5rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--borde);
+    color: var(--texto-suave);
+    font-size: .92rem;
+  }
+
+  /* Visible solo para lectores de pantalla. */
+  .solo-lectores {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+</style>
 </head>
 <body>
-  <!-- La interfaz completa se construye en la fase 3 (US-02, US-04, US-05, US-06). -->
-  <h1>¿Este mensaje es una estafa?</h1>
-  <p>La pantalla se construye en la fase 3.</p>
+<div class="envoltorio">
+
+  <header class="encabezado">
+    <h1>¿Este mensaje es una estafa?</h1>
+    <p>Pegá el mensaje que te llegó y te decimos qué señales tiene.</p>
+  </header>
+
+  <main>
+    <!-- ── Formulario de análisis (US-01) ── -->
+    <section class="tarjeta" aria-labelledby="titulo-formulario">
+      <h2 id="titulo-formulario" class="solo-lectores">Analizar un mensaje</h2>
+
+      <form id="formulario" novalidate>
+        <label for="texto">Pegá acá el mensaje</label>
+        <textarea id="texto" name="texto" maxlength="5000"
+                  placeholder="Por ejemplo: “Su cuenta será bloqueada hoy. Ingrese a…”"
+                  aria-describedby="ayuda-texto"></textarea>
+        <p id="ayuda-texto" class="ayuda">Podés pegarlo tal como te llegó, con errores y todo.</p>
+
+        <details class="opcionales">
+          <summary>Agregar datos del mensaje (opcional)</summary>
+          <div class="campos-opcionales">
+            <div>
+              <label for="remitente">¿De quién vino?</label>
+              <input type="text" id="remitente" name="remitente" maxlength="120"
+                     placeholder="Un número o un nombre" autocomplete="off">
+            </div>
+            <div>
+              <label for="canal">¿Por dónde llegó?</label>
+              <select id="canal" name="canal">
+                <option value="">No sé</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="sms">Mensaje de texto</option>
+              </select>
+            </div>
+          </div>
+          <p class="ayuda">No hace falta completarlos. Ayudan a afinar el resultado.</p>
+        </details>
+
+        <button type="submit" class="boton-principal" id="boton-analizar">
+          <span id="texto-boton">Revisar el mensaje</span>
+        </button>
+
+        <p class="aviso-inline" id="aviso-vacio" role="alert" hidden>
+          Pegá primero el mensaje.
+        </p>
+      </form>
+    </section>
+
+    <!-- ── Ejemplos precargados (US-04) ── -->
+    <section class="ejemplos" aria-labelledby="titulo-ejemplos">
+      <h2 id="titulo-ejemplos">¿No tenés un mensaje a mano?</h2>
+      <div class="lista-ejemplos">
+        <button type="button" class="boton-secundario" data-ejemplo="estafa">Probar con una estafa</button>
+        <button type="button" class="boton-secundario" data-ejemplo="legitimo">Probar con uno normal</button>
+        <button type="button" class="boton-secundario" data-ejemplo="dudoso">Probar con uno dudoso</button>
+      </div>
+    </section>
+
+    <!-- ── Resultado ── -->
+    <section class="resultado" id="resultado" aria-live="polite" aria-atomic="true" hidden></section>
+
+    <!-- ── Planes (US-10, solo presentación) ── -->
+    <section class="planes" aria-labelledby="titulo-planes">
+      <h2 id="titulo-planes">Planes</h2>
+      <p>Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
+
+      <div class="lista-planes">
+        <article class="tarjeta plan">
+          <h3>Gratis</h3>
+          <p class="precio">S/0.00 <span class="por">/usuario</span></p>
+          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
+          <ul class="beneficios">
+            <li>Revisá hasta 10 mensajes sospechosos</li>
+            <li>Te avisamos si el enlace lleva a la página correcta</li>
+            <li data-limitado>Ves solo una parte de la lista de páginas oficiales</li>
+          </ul>
+          <button type="button" class="boton-secundario" data-plan="Gratis">Elegir Gratis</button>
+        </article>
+
+        <article class="tarjeta plan" data-destacado>
+          <span class="etiqueta-plan">El más elegido</span>
+          <h3>Get started</h3>
+          <p class="precio">S/9.99 <span class="por">/usuario</span></p>
+          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
+          <ul class="beneficios">
+            <li>Revisá hasta 200 mensajes sospechosos</li>
+            <li>Te avisamos si el enlace lleva a la página correcta</li>
+            <li>Ves la lista completa de páginas oficiales</li>
+          </ul>
+          <button type="button" class="boton-secundario" data-plan="Get started">Elegir Get started</button>
+        </article>
+
+        <article class="tarjeta plan">
+          <h3>Pro</h3>
+          <p class="precio">S/17.99 <span class="por">/usuario</span></p>
+          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
+          <ul class="beneficios">
+            <li>Revisá todos los mensajes que quieras, sin límite</li>
+            <li>Te avisamos si el enlace lleva a la página correcta</li>
+            <li>Ves la lista completa de páginas oficiales</li>
+          </ul>
+          <button type="button" class="boton-secundario" data-plan="Pro">Elegir Pro</button>
+        </article>
+      </div>
+
+      <p class="nota-plan" id="nota-plan" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p>
+      Revisamos lo que dice el mensaje y si el enlace corresponde al canal oficial.
+      No podemos confirmar quién lo envió de verdad.
+    </p>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const formulario   = document.getElementById("formulario");
+  const campoTexto   = document.getElementById("texto");
+  const campoRemite  = document.getElementById("remitente");
+  const campoCanal   = document.getElementById("canal");
+  const boton        = document.getElementById("boton-analizar");
+  const textoBoton   = document.getElementById("texto-boton");
+  const avisoVacio   = document.getElementById("aviso-vacio");
+  const cajaResultado= document.getElementById("resultado");
+  const notaPlan     = document.getElementById("nota-plan");
+
+  // Los tres ejemplos de US-04. Cada uno tiene que dar siempre el mismo nivel.
+  const EJEMPLOS = {
+    estafa: {
+      texto: "BCP: Detectamos un acceso no autorizado a tu cuenta. Sera bloqueada en 24 horas. " +
+             "Valida tu identidad ahora en: bcp-verificacion-cliente.info/seguro",
+      canal: "sms",
+      remitente: "+51 921 448 210",
+    },
+    legitimo: {
+      texto: "Hola! Te confirmo la cita del martes a las 3 de la tarde en el consultorio. " +
+             "Si no podes venir avisame con tiempo asi le doy el turno a otra persona. Gracias!",
+      canal: "whatsapp",
+      remitente: "Consultorio Dra. Rosa",
+    },
+    dudoso: {
+      texto: "Hola! Soy Carlos, cambie de numero. Guardame asi te escribo por aca de ahora en mas.",
+      canal: "whatsapp",
+      remitente: "+51 987 220 145",
+    },
+  };
+
+  let analizando = false;
+
+  // ── Aviso de campo vacío ───────────────────────────────────────────────
+  // Aparece al intentar analizar sin texto y se va apenas la persona escribe.
+  function mostrarAvisoVacio() {
+    avisoVacio.hidden = false;
+    campoTexto.focus();
+  }
+
+  function ocultarAvisoVacio() {
+    avisoVacio.hidden = true;
+  }
+
+  campoTexto.addEventListener("input", ocultarAvisoVacio);
+
+  // ── Estado de carga ────────────────────────────────────────────────────
+  function marcarAnalizando(activo) {
+    analizando = activo;
+    boton.disabled = activo;
+
+    if (activo) {
+      textoBoton.textContent = "Revisando el mensaje…";
+      boton.insertAdjacentHTML("afterbegin", '<span class="rueda" aria-hidden="true"></span>');
+    } else {
+      textoBoton.textContent = "Revisar el mensaje";
+      const rueda = boton.querySelector(".rueda");
+      if (rueda) rueda.remove();
+    }
+  }
+
+  // ── Envío ──────────────────────────────────────────────────────────────
+  formulario.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    if (analizando) return;
+
+    const texto = campoTexto.value.trim();
+    if (texto === "") {
+      mostrarAvisoVacio();
+      return;
+    }
+
+    ocultarAvisoVacio();
+    analizar({
+      texto: texto,
+      remitente: campoRemite.value.trim() || undefined,
+      canal: campoCanal.value || undefined,
+    });
+  });
+
+  async function analizar(datos) {
+    marcarAnalizando(true);
+    mostrarCargando();
+
+    try {
+      const respuesta = await fetch("/api/analizar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos),
+      });
+
+      let cuerpo = null;
+      try {
+        cuerpo = await respuesta.json();
+      } catch {
+        // La respuesta no era JSON. Se trata como un fallo genérico.
+      }
+
+      if (!respuesta.ok || !cuerpo || cuerpo.error) {
+        mostrarError(cuerpo && cuerpo.error ? cuerpo.error : null, datos);
+        return;
+      }
+
+      mostrarResultado(cuerpo);
+    } catch {
+      // Falló la conexión: ni siquiera llegamos al servidor.
+      mostrarError({
+        mensaje: "No pudimos conectarnos. Fijate si tenés internet y probá de nuevo.",
+        reintentable: true,
+      }, datos);
+    } finally {
+      marcarAnalizando(false);
+    }
+  }
+
+  // ── Pintado del resultado ──────────────────────────────────────────────
+  // Todo se arma con textContent, nunca con innerHTML: el texto viene de afuera
+  // y no queremos que nada de lo que traiga se interprete como parte de la página.
+  function limpiarResultado() {
+    cajaResultado.textContent = "";
+    cajaResultado.hidden = false;
+  }
+
+  function crear(etiqueta, clase, texto) {
+    const nodo = document.createElement(etiqueta);
+    if (clase) nodo.className = clase;
+    if (texto != null) nodo.textContent = texto;
+    return nodo;
+  }
+
+  function mostrarCargando() {
+    limpiarResultado();
+    const tarjeta = crear("div", "tarjeta");
+    tarjeta.appendChild(crear("p", null, "Estamos revisando el mensaje. Esperá unos segundos."));
+    cajaResultado.appendChild(tarjeta);
+  }
+
+  function mostrarResultado(dato) {
+    limpiarResultado();
+
+    const tarjeta = crear("div", "tarjeta tarjeta-resultado");
+    tarjeta.setAttribute("data-nivel", dato.nivel);
+
+    // El nivel, escrito en palabras además del color.
+    tarjeta.appendChild(crear("p", "insignia", dato.etiqueta));
+
+    if (dato.resumen) {
+      tarjeta.appendChild(crear("p", "resumen", dato.resumen));
+    }
+
+    if (dato.senales && dato.senales.length > 0) {
+      tarjeta.appendChild(crear("h3", "titulo-bloque", "En qué nos fijamos"));
+      const lista = crear("ul", "senales");
+
+      dato.senales.forEach(function (senal) {
+        const punto = document.createElement("li");
+        punto.appendChild(crear("strong", null, senal.titulo));
+        if (senal.detalle) punto.appendChild(crear("span", null, senal.detalle));
+        lista.appendChild(punto);
+      });
+
+      tarjeta.appendChild(lista);
+    }
+
+    if (dato.recomendacion) {
+      const caja = crear("div", "recomendacion");
+      caja.appendChild(crear("strong", null, "Qué te conviene hacer"));
+      caja.appendChild(crear("span", null, dato.recomendacion));
+      tarjeta.appendChild(caja);
+    }
+
+    if (dato.advertencias && dato.advertencias.length > 0) {
+      const lista = crear("ul", "avisos");
+      dato.advertencias.forEach(function (aviso) {
+        lista.appendChild(crear("li", null, aviso));
+      });
+      tarjeta.appendChild(lista);
+    }
+
+    // Esta línea va siempre, sea cual sea el resultado.
+    tarjeta.appendChild(crear("p", "limite", dato.limite));
+
+    cajaResultado.appendChild(tarjeta);
+    cajaResultado.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function mostrarError(error, datosParaReintentar) {
+    limpiarResultado();
+
+    const tarjeta = crear("div", "tarjeta tarjeta-error");
+    const mensaje = (error && error.mensaje) ||
+      "No pudimos revisar el mensaje ahora. Probá de nuevo en un momento.";
+
+    tarjeta.appendChild(crear("p", null, mensaje));
+
+    // Solo ofrecemos reintentar cuando tiene sentido hacerlo.
+    if (!error || error.reintentable !== false) {
+      const reintentar = crear("button", "boton-secundario", "Probar de nuevo");
+      reintentar.type = "button";
+      reintentar.addEventListener("click", function () {
+        if (!analizando) analizar(datosParaReintentar);
+      });
+      tarjeta.appendChild(reintentar);
+    }
+
+    cajaResultado.appendChild(tarjeta);
+  }
+
+  // ── Ejemplos (US-04) ───────────────────────────────────────────────────
+  // Cargan el texto en el campo; la persona puede editarlo antes de analizar.
+  document.querySelectorAll("[data-ejemplo]").forEach(function (boton) {
+    boton.addEventListener("click", function () {
+      const ejemplo = EJEMPLOS[boton.getAttribute("data-ejemplo")];
+      if (!ejemplo) return;
+
+      campoTexto.value = ejemplo.texto;
+      campoRemite.value = ejemplo.remitente;
+      campoCanal.value = ejemplo.canal;
+
+      ocultarAvisoVacio();
+      campoTexto.focus();
+      campoTexto.setSelectionRange(0, 0);
+      campoTexto.scrollTop = 0;
+    });
+  });
+
+  // ── Planes (US-10) ─────────────────────────────────────────────────────
+  // Todavía no hay cobro. El botón lo dice, en vez de simular una compra.
+  document.querySelectorAll("[data-plan]").forEach(function (boton) {
+    boton.addEventListener("click", function () {
+      notaPlan.textContent =
+        "Todavía no se puede contratar el plan " + boton.getAttribute("data-plan") + ". " +
+        "Estamos preparando la forma de pago. Mientras tanto podés seguir usando la herramienta gratis.";
+      notaPlan.hidden = false;
+    });
+  });
+})();
+</script>
 </body>
 </html>

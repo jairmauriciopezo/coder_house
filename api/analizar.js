@@ -69,21 +69,31 @@
 import { readFileSync } from "node:fs";
 import { construirPromptSistema } from "./_prompt-sistema.js";
 
-// Modelo a usar. Cambiar SOLO este valor para probar otro.
-// Arrancamos con flash porque US-01 pide el resultado en menos de 8 segundos.
-// Si la precisión no alcanza el umbral de US-08, probar "gemini-3.1-pro-preview".
+// Modelos a usar, en orden. El primero es el que manda; los demás son respaldo
+// para cuando ese está saturado, cosa que pasa seguido: la API devuelve 503 en
+// picos de demanda, y rara vez los tres a la vez.
+//
+// Medidos el 21/08/2026: responden entre 1,6 y 4 segundos. Flash y no Pro porque
+// US-01 pide el resultado en menos de 8 segundos. Si la precisión no alcanza el
+// umbral de US-08, probar "gemini-3.1-pro-preview" como principal.
+//
 // No usar los alias "-latest": cambian solos y arruinan la medición de US-08.
-const MODELO = "gemini-3.7-flash";
-
-// Modelo de respaldo, para cuando el principal está saturado. Los modelos de Gemini
-// devuelven 503 cuando tienen demanda alta, y no siempre los dos a la vez.
-const MODELO_RESPALDO = "gemini-3.5-flash";
+const MODELOS = ["gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite"];
 
 const URL_API = "https://generativelanguage.googleapis.com/v1beta/models";
 
-// Cuánto esperamos a la API en cada intento. US-01 pide 8 segundos para el resultado;
-// medido, el modelo responde alrededor de 5, así que 12 deja margen sin colgar la página.
-const TIEMPO_LIMITE_MS = 12000;
+// Cuánto esperamos a la API en cada intento. Medido, el modelo responde entre 2 y 5
+// segundos; a los 10 damos el intento por perdido y probamos con el siguiente modelo.
+const TIEMPO_LIMITE_MS = 10000;
+
+// Techo para toda la operación, reintentos incluidos. US-01 pide el resultado en menos
+// de 8 segundos: con la API sana se cumple en el primer intento. Este presupuesto existe
+// para que, cuando la API está caída, la página avise en un tiempo razonable en vez de
+// quedarse colgada.
+const PRESUPUESTO_TOTAL_MS = 25000;
+
+// Si queda menos que esto del presupuesto, no vale la pena empezar otro intento.
+const MINIMO_PARA_INTENTAR_MS = 3000;
 
 // Errores transitorios de la API: vale la pena reintentar.
 // 429 = demasiadas peticiones, 500/502/503/504 = problemas del lado de Google.
@@ -238,26 +248,34 @@ async function analizar(cuerpo, clave) {
     });
   }
 
-  // Orden de intentos: el modelo principal dos veces y, si sigue saturado, el de respaldo.
-  const intentos = [
-    { modelo: MODELO, esperaPrevia: 0 },
-    { modelo: MODELO, esperaPrevia: 800 },
-    { modelo: MODELO_RESPALDO, esperaPrevia: 0 },
-  ];
-
+  const comienzo = Date.now();
   let ultimoFallo;
 
-  for (const { modelo, esperaPrevia } of intentos) {
-    if (esperaPrevia) await esperar(esperaPrevia);
+  for (const modelo of MODELOS) {
+    // Una pausa corta antes de cada reintento: si el pico de demanda es breve,
+    // alcanza para que el siguiente intento encuentre lugar.
+    if (ultimoFallo) await esperar(400);
+
+    const restante = PRESUPUESTO_TOTAL_MS - (Date.now() - comienzo);
+    if (restante < MINIMO_PARA_INTENTAR_MS) break;
 
     try {
-      const crudo = await llamarModelo({ clave, promptSistema, partes, modelo });
+      const crudo = await llamarModelo({
+        clave,
+        promptSistema,
+        partes,
+        modelo,
+        limiteMs: Math.min(TIEMPO_LIMITE_MS, restante),
+      });
       return normalizarResultado(crudo, modelo);
     } catch (fallo) {
-      // Reintentar solo tiene sentido con fallos pasajeros. Si la clave es inválida
-      // o el modelo no existe, insistir no cambia nada.
-      if (!fallo.transitorio) throw fallo;
-      console.warn(`Intento con ${modelo} falló y se reintenta:`, fallo.message);
+      // Reintentar solo tiene sentido con fallos pasajeros: saturación de la API o
+      // un intento que tardó demasiado. Si la clave es inválida o el modelo no
+      // existe, insistir no cambia nada.
+      const vale = fallo.transitorio || fallo.name === "AbortError";
+      if (!vale) throw fallo;
+
+      console.warn(`Intento con ${modelo} falló, se prueba el siguiente:`, fallo.message);
       ultimoFallo = fallo;
     }
   }
@@ -299,9 +317,9 @@ function construirMensajeUsuario(cuerpo) {
   return lineas.join("\n");
 }
 
-async function llamarModelo({ clave, promptSistema, partes, modelo }) {
+async function llamarModelo({ clave, promptSistema, partes, modelo, limiteMs }) {
   const cortador = new AbortController();
-  const temporizador = setTimeout(() => cortador.abort(), TIEMPO_LIMITE_MS);
+  const temporizador = setTimeout(() => cortador.abort(), limiteMs);
 
   try {
     const respuestaApi = await fetch(`${URL_API}/${modelo}:generateContent`, {
