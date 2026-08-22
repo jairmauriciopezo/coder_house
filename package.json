@@ -1,0 +1,10 @@
+{
+  "name": "detector-mensajes-fraudulentos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Analiza un mensaje sospechoso de WhatsApp o SMS y devuelve un veredicto de riesgo.",
+  "type": "module",
+  "scripts": {
+    "medir": "node scripts/medir.js"
+  }
+}

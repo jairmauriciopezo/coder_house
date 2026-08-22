@@ -1,0 +1,25 @@
+{
+  "_instrucciones": [
+    "Canales oficiales de entidades peruanas. LO CARGA EL AUTOR A MANO.",
+    "Cada dominio y cada número se verifica contra la fuente oficial de la entidad antes de escribirlo acá.",
+    "NUNCA completar un dominio por memoria, inferencia o búsqueda: un dominio equivocado hace que el detector apruebe justo lo que debería marcar en rojo.",
+    "Si una entidad no está en esta lista, el sistema lo dice; no asume que el enlace es válido.",
+    "El sistema funciona igual con la lista vacía: en ese caso responde que no tiene registrado el canal oficial.",
+    "Las claves que empiezan con guion bajo son documentación y el código las ignora."
+  ],
+
+  "_ejemplo": {
+    "id": "identificador-corto-sin-espacios",
+    "nombre": "Nombre completo de la entidad",
+    "alias": ["formas en que la gente la nombra en un mensaje", "siglas"],
+    "tipo": "banco | entidad-estatal | empresa | otro",
+    "dominios": ["dominio-oficial.pe", "otro-dominio-oficial.com.pe"],
+    "telefonos": ["número oficial de atención"],
+    "_verificado": {
+      "fuente": "URL de la página oficial donde se comprobó el dato",
+      "fecha": "AAAA-MM-DD"
+    }
+  },
+
+  "entidades": []
+}

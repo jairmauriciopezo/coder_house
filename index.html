@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Este mensaje es una estafa?</title>
+  <style>
+    /* Paleta de marca. Definida en la fase 1 para que la interfaz de la fase 3 la use. */
+    :root {
+      --acento: #8be8cb;
+      --secundario: #7ea2aa;
+      --terciario: #888da7;
+      --calido: #9c7a97;
+      --oscuro: #303633;
+
+      /* El semáforo de riesgo no sale de la paleta: tiene que leerse como rojo,
+         amarillo y verde de verdad. El nivel siempre va con la palabra escrita. */
+      --riesgo-alto: #c0392b;
+      --riesgo-medio: #b8860b;
+      --riesgo-bajo: #1e7d54;
+
+      --fondo: #ffffff;
+      --texto: var(--oscuro);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- La interfaz completa se construye en la fase 3 (US-02, US-04, US-05, US-06). -->
+  <h1>¿Este mensaje es una estafa?</h1>
+  <p>La pantalla se construye en la fase 3.</p>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "_instrucciones": [
+    "Set etiquetado para medir la precisión del detector (US-08). LO CARGA EL AUTOR A MANO.",
+    "Mínimo 14 casos: mitad fraude, mitad legítimos.",
+    "Cada caso lleva el texto real del mensaje y el nivel que el detector DEBERÍA devolver.",
+    "Conviene incluir también los casos borde de US-06: solo un enlace, solo emojis, texto en inglés, texto muy largo.",
+    "Umbral de entrega: 18 de 20 aciertos con máximo 1 falso positivo, o el equivalente proporcional si el set es más chico.",
+    "Un falso positivo (marcar en rojo un mensaje legítimo) es el error más costoso del producto.",
+    "Las claves que empiezan con guion bajo son documentación y el código las ignora."
+  ],
+
+  "_ejemplo": {
+    "id": "identificador-corto-del-caso",
+    "texto": "Texto exacto del mensaje, tal como llegaría por WhatsApp o SMS.",
+    "remitente": "número o nombre, o null si no se conoce",
+    "canal": "whatsapp | sms | null",
+    "nivelEsperado": "rojo | amarillo | verde | indeterminado",
+    "esFraude": true,
+    "notas": "Por qué se espera ese nivel. Sirve para entender un fallo al leer el reporte."
+  },
+
+  "casos": []
+}
