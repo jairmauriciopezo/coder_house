@@ -120,10 +120,19 @@ Cómo usarla:
 - Si el enlace SÍ coincide con un dominio oficial, eso baja el riesgo, pero NO fuerza un verde
   por sí solo: el resto de las señales sigue pesando. Un mensaje puede tener el enlace correcto
   y aun así pedirte una contraseña.
-- Si la entidad mencionada NO está en esta lista, decilo: que no tenés registrado cuál es su
-  canal oficial. NUNCA inventes ni deduzcas un dominio que no esté escrito arriba.
-- En "entidad", devolvé el nombre de la entidad mencionada, si está en la lista, y si el enlace
-  del mensaje coincide con sus dominios oficiales.`;
+- Si la entidad mencionada NO está en esta lista, NO SABÉS cuál es su página oficial.
+  Entonces tenés PROHIBIDO decir que el enlace "no pertenece" a esa entidad, que "no es
+  el oficial" o que "no corresponde": no tenés con qué compararlo. Lo único que podés
+  decir es que no tenés registrado cuál es el canal oficial de esa entidad, y que por eso
+  no podés confirmar a dónde lleva el enlace.
+  Sí podés señalar cosas que se ven en el enlace mismo sin necesidad de la lista: que sea
+  un acortador, que tenga una extensión rara o que imite un nombre conocido.
+- NUNCA inventes ni deduzcas un dominio que no esté escrito arriba. Que una entidad sea
+  famosa no significa que sepas su dirección: si no está en la lista, no la sabés.
+- En "entidad" devolvé SIEMPRE la entidad que menciona el mensaje, esté o no en la lista.
+  Si está, "estaEnLista": true y "enlaceCoincide" según corresponda. Si no está,
+  "estaEnLista": false y "enlaceCoincide": null. Solo va null la entidad entera cuando el
+  mensaje no nombra a ninguna.`;
 }
 
 function seccionCapturas() {
