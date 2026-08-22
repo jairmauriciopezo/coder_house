@@ -1,7 +1,7 @@
 // Función serverless que analiza un mensaje sospechoso.
 //
-// FASE 1: devuelve una respuesta SIMULADA. Todavía no llama a la API de Anthropic.
-// El objetivo de esta fase es fijar el contrato de datos que consumirá la interfaz.
+// El prompt de sistema vive en _prompt-sistema.js. Los archivos de api/ que empiezan
+// con guion bajo no se publican como ruta.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 // CONTRATO DE ENTRADA — POST /api/analizar, cuerpo JSON
@@ -33,10 +33,10 @@
 //   "recomendacion": string // Qué hacer ahora. Siempre accionable.
 //   "entidad": {            // Entidad mencionada en el mensaje. null si no se detecta ninguna.
 //     "nombre":         string,
-//     "estaEnLista":    boolean,  // Si figura en data/entidades.json
+//     "estaEnLista":    boolean,        // Si figura en data/entidades.json
 //     "enlaceCoincide": boolean | null  // null cuando no hay enlace o no está en la lista
 //   } | null,
-//   "advertencias": string[] // Avisos sobre el análisis mismo (ej. un link ilegible en la captura).
+//   "advertencias": string[] // Avisos sobre el análisis mismo (ej. un enlace ilegible en la captura).
 //   "limite":       string   // Advertencia fija: analiza el contenido, no la identidad del remitente.
 //   "meta": { "simulado": boolean, "modelo": string | null }
 // }
@@ -47,9 +47,9 @@
 //
 // {
 //   "error": {
-//     "codigo":     string,  // Identificador estable, para que la interfaz decida qué hacer.
-//     "mensaje":    string,  // Texto en español, listo para mostrarle a la persona.
-//     "reintentable": boolean // Si tiene sentido ofrecer el botón de reintentar.
+//     "codigo":       string,  // Identificador estable, para que la interfaz decida qué hacer.
+//     "mensaje":      string,  // Texto en español, listo para mostrarle a la persona.
+//     "reintentable": boolean  // Si tiene sentido ofrecer el botón de reintentar.
 //   }
 // }
 //
@@ -61,8 +61,23 @@
 //   TEXTO_DEMASIADO_LARGO El texto supera el máximo aceptado.
 //   IMAGEN_INVALIDA       El formato de imagen no está soportado.
 //   IMAGEN_DEMASIADO_PESADA
+//   SIN_CONFIGURAR        Falta la variable de entorno con la clave.
 //   FALLO_MODELO          La API respondió con error o algo no interpretable.
 //   TIEMPO_AGOTADO        La API demoró más de lo aceptable.
+
+import { readFileSync } from "node:fs";
+import { construirPromptSistema } from "./_prompt-sistema.js";
+
+// Modelo a usar. Cambiar SOLO este valor para probar otro.
+// Arrancamos con flash porque US-01 pide el resultado en menos de 8 segundos.
+// Si la precisión no alcanza el umbral de US-08, cambiar a "gemini-2.5-pro".
+const MODELO = "gemini-2.5-flash";
+
+const URL_API = "https://generativelanguage.googleapis.com/v1beta/models";
+
+// Cuánto esperamos a la API antes de cortar. US-01 pide 8 segundos para el resultado;
+// dejamos algo de margen y la interfaz muestra el estado de carga mientras tanto.
+const TIEMPO_LIMITE_MS = 15000;
 
 // Máximo de caracteres del mensaje. Por encima de esto es casi seguro que no es
 // un mensaje de WhatsApp o SMS, y solo encarece la llamada.
@@ -77,11 +92,55 @@ const MAXIMO_BYTES_IMAGEN = 4 * 1024 * 1024;
 
 const CANALES_VALIDOS = ["whatsapp", "sms"];
 const TIPOS_IMAGEN_VALIDOS = ["image/jpeg", "image/png"];
+const NIVELES_VALIDOS = ["rojo", "amarillo", "verde", "indeterminado"];
 
 // Esta advertencia acompaña a todos los resultados, sin excepción (US-02).
 const TEXTO_LIMITE =
   "Revisamos lo que dice el mensaje y si el enlace corresponde al canal oficial. " +
   "No podemos confirmar quién lo envió de verdad.";
+
+// Etiquetas por nivel. Si el modelo devuelve otra cosa, usamos estas.
+const ETIQUETAS = {
+  rojo: "Muy probablemente es una estafa",
+  amarillo: "Hay señales sospechosas",
+  verde: "No encontramos señales de estafa",
+  indeterminado: "No pudimos analizarlo",
+};
+
+// Forma exacta que tiene que tener la respuesta del modelo.
+// La API la usa para garantizar JSON válido con estos campos.
+const ESQUEMA_RESPUESTA = {
+  type: "object",
+  properties: {
+    nivel: { type: "string", enum: NIVELES_VALIDOS },
+    etiqueta: { type: "string" },
+    resumen: { type: "string" },
+    senales: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          titulo: { type: "string" },
+          detalle: { type: "string" },
+        },
+        required: ["titulo", "detalle"],
+      },
+    },
+    recomendacion: { type: "string" },
+    entidad: {
+      type: "object",
+      nullable: true,
+      properties: {
+        nombre: { type: "string" },
+        estaEnLista: { type: "boolean" },
+        enlaceCoincide: { type: "boolean", nullable: true },
+      },
+      required: ["nombre", "estaEnLista"],
+    },
+    advertencias: { type: "array", items: { type: "string" } },
+  },
+  required: ["nivel", "etiqueta", "resumen", "senales", "recomendacion", "advertencias"],
+};
 
 export default async function handler(peticion, respuesta) {
   if (peticion.method !== "POST") {
@@ -89,6 +148,17 @@ export default async function handler(peticion, respuesta) {
       codigo: "METODO_NO_PERMITIDO",
       mensaje: "No pudimos procesar el pedido. Volvé a intentarlo desde la página.",
       reintentable: false,
+    });
+  }
+
+  const clave = process.env.GEMINI_API_KEY;
+  if (!clave) {
+    // Falla de configuración del servidor, no culpa de quien usa la página.
+    console.error("Falta la variable de entorno GEMINI_API_KEY.");
+    return responderError(respuesta, 500, {
+      codigo: "SIN_CONFIGURAR",
+      mensaje: "El servicio no está disponible en este momento. Probá más tarde.",
+      reintentable: true,
     });
   }
 
@@ -108,9 +178,216 @@ export default async function handler(peticion, respuesta) {
     return responderError(respuesta, problema.estado, problema.error);
   }
 
-  // FASE 1: respuesta simulada. En la fase 2 este bloque se reemplaza por la llamada real.
-  return respuesta.status(200).json(construirResultadoSimulado(cuerpo));
+  try {
+    const resultado = await analizar(cuerpo, clave);
+    return respuesta.status(200).json(resultado);
+  } catch (fallo) {
+    if (fallo.name === "AbortError") {
+      return responderError(respuesta, 504, {
+        codigo: "TIEMPO_AGOTADO",
+        mensaje: "Está tardando más de lo normal. Probá de nuevo.",
+        reintentable: true,
+      });
+    }
+
+    // El detalle queda en los registros del servidor; a la persona le mostramos
+    // algo que pueda entender y una salida.
+    console.error("Fallo al analizar:", fallo);
+    return responderError(respuesta, 502, {
+      codigo: "FALLO_MODELO",
+      mensaje: "No pudimos revisar el mensaje ahora. Probá de nuevo en un momento.",
+      reintentable: true,
+    });
+  }
 }
+
+// ─── Análisis ────────────────────────────────────────────────────────────────
+
+async function analizar(cuerpo, clave) {
+  const entidades = cargarEntidades();
+  const promptSistema = construirPromptSistema(entidades);
+
+  const partes = [{ text: construirMensajeUsuario(cuerpo) }];
+
+  if (cuerpo.imagen) {
+    partes.push({
+      inlineData: {
+        mimeType: cuerpo.imagen.tipo,
+        data: cuerpo.imagen.datos,
+      },
+    });
+  }
+
+  const crudo = await llamarModelo({ clave, promptSistema, partes });
+  return normalizarResultado(crudo);
+}
+
+// Arma el texto que ve el modelo con los datos que cargó la persona.
+function construirMensajeUsuario(cuerpo) {
+  const lineas = ["Analizá este mensaje.", ""];
+
+  if (cuerpo.remitente) {
+    lineas.push(`Dice venir de: ${cuerpo.remitente}`);
+  }
+  if (cuerpo.canal) {
+    lineas.push(`Llegó por: ${cuerpo.canal === "sms" ? "SMS" : "WhatsApp"}`);
+  }
+  if (cuerpo.remitente || cuerpo.canal) {
+    lineas.push("");
+  }
+
+  if (cuerpo.texto?.trim()) {
+    lineas.push("Texto del mensaje:", cuerpo.texto.trim());
+  }
+
+  if (cuerpo.imagen) {
+    lineas.push(
+      "",
+      "Se adjunta una captura de pantalla del mensaje. Leé todo lo que se vea en ella, " +
+        "incluidos el número o nombre de quien lo envió y la hora. Si un enlace aparece " +
+        "cortado o no se llega a leer, avisalo en las advertencias."
+    );
+  }
+
+  return lineas.join("\n");
+}
+
+async function llamarModelo({ clave, promptSistema, partes }) {
+  const cortador = new AbortController();
+  const temporizador = setTimeout(() => cortador.abort(), TIEMPO_LIMITE_MS);
+
+  try {
+    const respuestaApi = await fetch(`${URL_API}/${MODELO}:generateContent`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        // La clave va en la cabecera, nunca en la dirección de la petición.
+        "x-goog-api-key": clave,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: promptSistema }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          // Sin creatividad: ante el mismo mensaje queremos el mismo veredicto (US-04).
+          temperature: 0,
+          responseMimeType: "application/json",
+          responseSchema: ESQUEMA_RESPUESTA,
+        },
+      }),
+      signal: cortador.signal,
+    });
+
+    if (!respuestaApi.ok) {
+      const detalle = await respuestaApi.text().catch(() => "");
+      throw new Error(`La API respondió ${respuestaApi.status}: ${detalle.slice(0, 500)}`);
+    }
+
+    const datos = await respuestaApi.json();
+    const texto = datos?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (typeof texto !== "string" || texto.trim() === "") {
+      throw new Error("La API no devolvió contenido.");
+    }
+
+    return interpretarJson(texto);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+// Parseo defensivo: aunque pedimos JSON estricto, no confiamos en que siempre llegue limpio.
+function interpretarJson(texto) {
+  try {
+    return JSON.parse(texto);
+  } catch {
+    // Último intento: rescatar el objeto si vino envuelto en texto o en un bloque de código.
+    const desde = texto.indexOf("{");
+    const hasta = texto.lastIndexOf("}");
+
+    if (desde !== -1 && hasta > desde) {
+      try {
+        return JSON.parse(texto.slice(desde, hasta + 1));
+      } catch {
+        // Cae al error de abajo.
+      }
+    }
+
+    throw new Error("La respuesta del modelo no es JSON válido.");
+  }
+}
+
+// Deja el resultado con la forma exacta del contrato, venga como venga del modelo.
+// La interfaz tiene que poder confiar en que todos los campos existen.
+function normalizarResultado(crudo) {
+  const nivel = NIVELES_VALIDOS.includes(crudo?.nivel) ? crudo.nivel : "indeterminado";
+
+  const senales = Array.isArray(crudo?.senales)
+    ? crudo.senales
+        .filter((s) => s && typeof s.titulo === "string" && s.titulo.trim() !== "")
+        .map((s) => ({
+          titulo: s.titulo.trim(),
+          detalle: typeof s.detalle === "string" ? s.detalle.trim() : "",
+        }))
+    : [];
+
+  return {
+    nivel,
+    etiqueta: textoNoVacio(crudo?.etiqueta) ?? ETIQUETAS[nivel],
+    resumen: textoNoVacio(crudo?.resumen) ?? "",
+    // En verde no mostramos señales, aunque el modelo haya devuelto alguna.
+    senales: nivel === "verde" ? [] : senales,
+    recomendacion: textoNoVacio(crudo?.recomendacion) ?? "",
+    entidad: normalizarEntidad(crudo?.entidad),
+    advertencias: Array.isArray(crudo?.advertencias)
+      ? crudo.advertencias.filter((a) => typeof a === "string" && a.trim() !== "")
+      : [],
+    limite: TEXTO_LIMITE,
+    meta: { simulado: false, modelo: MODELO },
+  };
+}
+
+function normalizarEntidad(entidad) {
+  const nombre = textoNoVacio(entidad?.nombre);
+  if (!nombre) return null;
+
+  return {
+    nombre,
+    estaEnLista: entidad.estaEnLista === true,
+    // Solo puede haber coincidencia si la entidad figura en la lista.
+    enlaceCoincide:
+      entidad.estaEnLista === true && typeof entidad.enlaceCoincide === "boolean"
+        ? entidad.enlaceCoincide
+        : null,
+  };
+}
+
+function textoNoVacio(valor) {
+  return typeof valor === "string" && valor.trim() !== "" ? valor.trim() : null;
+}
+
+// ─── Canales oficiales ───────────────────────────────────────────────────────
+
+// La lista se lee una vez y queda en memoria mientras la función siga viva.
+let entidadesEnMemoria = null;
+
+function cargarEntidades() {
+  if (entidadesEnMemoria) return entidadesEnMemoria;
+
+  try {
+    const contenido = readFileSync(new URL("../data/entidades.json", import.meta.url), "utf8");
+    const datos = JSON.parse(contenido);
+    entidadesEnMemoria = Array.isArray(datos?.entidades) ? datos.entidades : [];
+  } catch (fallo) {
+    // Sin lista, el sistema funciona igual: responde que no tiene registrado el canal
+    // oficial de la entidad. Nunca inventa un dominio.
+    console.error("No se pudo leer data/entidades.json:", fallo);
+    entidadesEnMemoria = [];
+  }
+
+  return entidadesEnMemoria;
+}
+
+// ─── Validación de entrada ───────────────────────────────────────────────────
 
 // Revisa la entrada y devuelve el primer problema encontrado, o null si está bien.
 function validarEntrada(cuerpo) {
@@ -206,40 +483,6 @@ function validarEntrada(cuerpo) {
 // Una cadena base64 representa 3 bytes por cada 4 caracteres.
 function pesoAproximadoEnBytes(base64) {
   return Math.floor((base64.length * 3) / 4);
-}
-
-// Ejemplo fijo con la forma exacta que tendrá el resultado real.
-// Sirve para que la interfaz de la fase 3 se pueda construir contra un dato estable.
-function construirResultadoSimulado(cuerpo) {
-  return {
-    nivel: "amarillo",
-    etiqueta: "Sospechoso",
-    resumen:
-      "Este es un resultado de prueba. El análisis real todavía no está conectado.",
-    senales: [
-      {
-        titulo: "Te apuran para que respondas",
-        detalle:
-          "El mensaje pone un plazo muy corto. Es una forma común de que no te dé tiempo a pensar.",
-      },
-    ],
-    recomendacion:
-      "No respondas ni toques el enlace. Si decís que es tu banco, llamá al número que figura atrás de tu tarjeta.",
-    entidad: null,
-    advertencias: [],
-    limite: TEXTO_LIMITE,
-    meta: {
-      simulado: true,
-      modelo: null,
-      // Se devuelve para verificar en la fase 1 que la entrada llegó completa.
-      recibido: {
-        conTexto: typeof cuerpo?.texto === "string" && cuerpo.texto.trim().length > 0,
-        conImagen: cuerpo?.imagen != null,
-        canal: cuerpo?.canal ?? null,
-        remitente: cuerpo?.remitente ? "presente" : null,
-      },
-    },
-  };
 }
 
 function responderError(respuesta, estado, error) {

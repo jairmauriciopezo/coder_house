@@ -15,7 +15,8 @@ Proyecto del desafío final de CoderCup T1.
 /
 ├─ index.html              pantalla única (markup + estilos + lógica de UI)
 ├─ api/
-│  └─ analizar.js          función serverless: recibe texto o imagen, llama a la API
+│  ├─ analizar.js          función serverless: recibe texto o imagen, llama a la API
+│  └─ _prompt-sistema.js   prompt de sistema del detector (no es una ruta)
 ├─ data/
 │  ├─ entidades.json       canales oficiales — lo carga el autor a mano
 │  └─ casos.json           set etiquetado de prueba — lo carga el autor a mano
@@ -28,8 +29,10 @@ Proyecto del desafío final de CoderCup T1.
 ## Stack
 
 HTML, CSS y JavaScript puro, sin build step ni dependencias de UI. Una única función
-serverless en `/api/analizar` (Vercel Functions, Node.js). Modelo: API de Anthropic.
-Hosting: Vercel.
+serverless en `/api/analizar` (Vercel Functions, Node.js). Modelo: API de Gemini,
+llamada por REST con `fetch`, sin SDK. Hosting: Vercel.
+
+El proyecto no tiene ninguna dependencia instalada.
 
 ## Configuración
 
@@ -37,11 +40,12 @@ La clave de la API vive únicamente en una variable de entorno, leída del lado 
 servidor. Nunca en un archivo versionado.
 
 ```bash
-ANTHROPIC_API_KEY=...
+GEMINI_API_KEY=...
 ```
 
-En local, copiá `.env.example` a `.env` y completá el valor. En Vercel, cargala como
-variable de entorno del proyecto.
+Se saca de [Google AI Studio](https://aistudio.google.com/apikey). En local, copiá
+`.env.example` a `.env` y completá el valor. En Vercel, cargala como variable de entorno
+del proyecto.
 
 ## Desarrollo local
 
@@ -62,8 +66,8 @@ negativos.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Esqueleto y contrato de datos | En curso |
-| 2 | Prompt de sistema y análisis de texto | Pendiente |
+| 1 | Esqueleto y contrato de datos | Hecho |
+| 2 | Prompt de sistema y análisis de texto | Hecho |
 | 3 | Interfaz | Pendiente |
 | 4 | Entrada por imagen | Pendiente |
 | 5 | Medición | Pendiente |
