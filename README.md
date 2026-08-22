@@ -69,6 +69,6 @@ negativos.
 | 1 | Esqueleto y contrato de datos | Hecho |
 | 2 | Prompt de sistema y análisis de texto | Hecho |
 | 3 | Interfaz | Hecho |
-| 4 | Entrada por imagen | Pendiente |
+| 4 | Entrada por imagen | Hecho |
 | 5 | Medición | Pendiente |
 | 6 | Persistencia (opcional) | Pendiente |

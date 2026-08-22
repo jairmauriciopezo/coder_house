@@ -105,6 +105,54 @@
     outline-offset: 2px;
   }
 
+  /* ── Subida de captura (US-09) ──────────────────────────────────────────── */
+  .zona-imagen {
+    margin-top: .9rem;
+    padding-top: .9rem;
+    border-top: 1px solid var(--borde);
+  }
+
+  .separador-o {
+    display: block;
+    margin-bottom: .6rem;
+    color: var(--texto-suave);
+    font-size: .95rem;
+  }
+
+  /* El input real se oculta: el botón de al lado hace de disparador. */
+  .entrada-archivo { display: none; }
+
+  .vista-previa { margin-top: .8rem; }
+  .vista-previa[hidden] { display: none; }
+
+  .marco-previa {
+    display: flex;
+    gap: .8rem;
+    align-items: flex-start;
+    padding: .7rem;
+    background: var(--fondo);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+  }
+
+  .marco-previa img {
+    width: 84px;
+    height: 84px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--borde);
+    flex-shrink: 0;
+  }
+
+  .datos-previa { flex: 1; min-width: 0; }
+
+  .datos-previa p {
+    margin: 0 0 .5rem;
+    font-size: .92rem;
+    color: var(--texto-suave);
+    overflow-wrap: anywhere;
+  }
+
   .opcionales { margin-top: .9rem; }
 
   .opcionales summary {
@@ -368,6 +416,28 @@
                   aria-describedby="ayuda-texto"></textarea>
         <p id="ayuda-texto" class="ayuda">Podés pegarlo tal como te llegó, con errores y todo.</p>
 
+        <div class="zona-imagen">
+          <span class="separador-o">¿Preferís no tocar el mensaje? Subí una foto de la pantalla.</span>
+
+          <input type="file" id="archivo" class="entrada-archivo"
+                 accept="image/jpeg,image/png">
+          <button type="button" class="boton-secundario" id="boton-subir">
+            Subir una captura
+          </button>
+
+          <div class="vista-previa" id="vista-previa" hidden>
+            <div class="marco-previa">
+              <img id="imagen-previa" alt="Vista previa de la captura que vas a analizar">
+              <div class="datos-previa">
+                <p id="datos-imagen"></p>
+                <button type="button" class="boton-secundario" id="boton-quitar">
+                  Quitar la captura
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <details class="opcionales">
           <summary>Agregar datos del mensaje (opcional)</summary>
           <div class="campos-opcionales">
@@ -392,9 +462,7 @@
           <span id="texto-boton">Revisar el mensaje</span>
         </button>
 
-        <p class="aviso-inline" id="aviso-vacio" role="alert" hidden>
-          Pegá primero el mensaje.
-        </p>
+        <p class="aviso-inline" id="aviso-vacio" role="alert" hidden></p>
       </form>
     </section>
 
@@ -482,6 +550,13 @@
   const cajaResultado= document.getElementById("resultado");
   const notaPlan     = document.getElementById("nota-plan");
 
+  const entradaArchivo = document.getElementById("archivo");
+  const botonSubir     = document.getElementById("boton-subir");
+  const botonQuitar    = document.getElementById("boton-quitar");
+  const vistaPrevia    = document.getElementById("vista-previa");
+  const imagenPrevia   = document.getElementById("imagen-previa");
+  const datosImagen    = document.getElementById("datos-imagen");
+
   // Los tres ejemplos de US-04. Cada uno tiene que dar siempre el mismo nivel.
   const EJEMPLOS = {
     estafa: {
@@ -505,11 +580,16 @@
 
   let analizando = false;
 
+  // La captura vive solo acá, en memoria, mientras dura el análisis.
+  // No se guarda en ningún lado, ni acá ni en el servidor.
+  let capturaCargada = null;   // { tipo, datos, nombre, pesoKb, redimensionada }
+  let urlPrevia = null;        // dirección temporal de la miniatura
+
   // ── Aviso de campo vacío ───────────────────────────────────────────────
-  // Aparece al intentar analizar sin texto y se va apenas la persona escribe.
-  function mostrarAvisoVacio() {
+  // Aparece al intentar analizar sin nada cargado y se va apenas hay contenido.
+  function mostrarAviso(mensaje) {
+    avisoVacio.textContent = mensaje;
     avisoVacio.hidden = false;
-    campoTexto.focus();
   }
 
   function ocultarAvisoVacio() {
@@ -533,23 +613,167 @@
     }
   }
 
+  // ── Captura de pantalla (US-09) ────────────────────────────────────────
+
+  // Lado más largo que le mandamos a la API. Alcanza de sobra para leer la
+  // pantalla de un celular, y evita subir 4 MB desde una conexión de datos.
+  const LADO_MAXIMO = 1600;
+
+  // Por encima de este peso, la imagen se rearma más chica antes de enviarla.
+  const PESO_SIN_TOCAR_KB = 700;
+
+  const TIPOS_ACEPTADOS = ["image/jpeg", "image/png"];
+
+  botonSubir.addEventListener("click", function () {
+    entradaArchivo.click();
+  });
+
+  entradaArchivo.addEventListener("change", async function () {
+    const archivo = entradaArchivo.files && entradaArchivo.files[0];
+    if (!archivo) return;
+
+    if (TIPOS_ACEPTADOS.indexOf(archivo.type) === -1) {
+      mostrarAviso("Esa imagen no la podemos leer. Elegí una foto en JPG o PNG.");
+      entradaArchivo.value = "";
+      return;
+    }
+
+    try {
+      capturaCargada = await prepararImagen(archivo);
+      mostrarVistaPrevia(archivo);
+      ocultarAvisoVacio();
+    } catch {
+      mostrarAviso("No pudimos abrir esa imagen. Probá con otra.");
+      quitarCaptura();
+    }
+  });
+
+  botonQuitar.addEventListener("click", quitarCaptura);
+
+  function quitarCaptura() {
+    capturaCargada = null;
+    entradaArchivo.value = "";
+    vistaPrevia.hidden = true;
+
+    // Soltamos la miniatura para que el navegador libere la memoria.
+    if (urlPrevia) {
+      URL.revokeObjectURL(urlPrevia);
+      urlPrevia = null;
+    }
+
+    imagenPrevia.removeAttribute("src");
+  }
+
+  function mostrarVistaPrevia(archivo) {
+    if (urlPrevia) URL.revokeObjectURL(urlPrevia);
+
+    urlPrevia = URL.createObjectURL(archivo);
+    imagenPrevia.src = urlPrevia;
+
+    datosImagen.textContent = capturaCargada.redimensionada
+      ? "Listo. Achicamos la imagen para que suba más rápido."
+      : "Listo para revisar.";
+
+    vistaPrevia.hidden = false;
+  }
+
+  // Rearma la imagen más chica cuando hace falta. Todo pasa en el navegador:
+  // el archivo original nunca sale del teléfono.
+  async function prepararImagen(archivo) {
+    const pesoKb = archivo.size / 1024;
+    const imagen = await cargarImagen(archivo);
+
+    const ladoMayor = Math.max(imagen.width, imagen.height);
+    const hayQueAchicar = ladoMayor > LADO_MAXIMO || pesoKb > PESO_SIN_TOCAR_KB;
+
+    if (!hayQueAchicar) {
+      return {
+        tipo: archivo.type,
+        datos: await leerComoBase64(archivo),
+        redimensionada: false,
+      };
+    }
+
+    const escala = Math.min(1, LADO_MAXIMO / ladoMayor);
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.round(imagen.width * escala);
+    lienzo.height = Math.round(imagen.height * escala);
+
+    const pincel = lienzo.getContext("2d");
+    pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+
+    // Calidad alta: el texto de la captura tiene que seguir siendo legible.
+    const url = lienzo.toDataURL("image/jpeg", 0.9);
+
+    return {
+      tipo: "image/jpeg",
+      datos: url.slice(url.indexOf(",") + 1),
+      redimensionada: true,
+    };
+  }
+
+  function cargarImagen(archivo) {
+    return new Promise(function (resolver, rechazar) {
+      const url = URL.createObjectURL(archivo);
+      const imagen = new Image();
+
+      imagen.onload = function () {
+        URL.revokeObjectURL(url);
+        resolver(imagen);
+      };
+      imagen.onerror = function () {
+        URL.revokeObjectURL(url);
+        rechazar(new Error("no se pudo abrir la imagen"));
+      };
+
+      imagen.src = url;
+    });
+  }
+
+  function leerComoBase64(archivo) {
+    return new Promise(function (resolver, rechazar) {
+      const lector = new FileReader();
+
+      lector.onload = function () {
+        const url = String(lector.result);
+        resolver(url.slice(url.indexOf(",") + 1));
+      };
+      lector.onerror = function () {
+        rechazar(new Error("no se pudo leer el archivo"));
+      };
+
+      lector.readAsDataURL(archivo);
+    });
+  }
+
   // ── Envío ──────────────────────────────────────────────────────────────
   formulario.addEventListener("submit", function (evento) {
     evento.preventDefault();
     if (analizando) return;
 
     const texto = campoTexto.value.trim();
-    if (texto === "") {
-      mostrarAvisoVacio();
+
+    // Alcanza con una de las dos cosas: el texto o la captura.
+    if (texto === "" && !capturaCargada) {
+      mostrarAviso("Pegá primero el mensaje o subí una captura.");
+      campoTexto.focus();
       return;
     }
 
     ocultarAvisoVacio();
-    analizar({
-      texto: texto,
+
+    const datos = {
       remitente: campoRemite.value.trim() || undefined,
       canal: campoCanal.value || undefined,
-    });
+    };
+
+    if (texto !== "") datos.texto = texto;
+
+    if (capturaCargada) {
+      datos.imagen = { tipo: capturaCargada.tipo, datos: capturaCargada.datos };
+    }
+
+    analizar(datos);
   });
 
   async function analizar(datos) {
@@ -691,6 +915,8 @@
       campoRemite.value = ejemplo.remitente;
       campoCanal.value = ejemplo.canal;
 
+      // Los ejemplos son de texto: si había una captura cargada, sobra.
+      quitarCaptura();
       ocultarAvisoVacio();
       campoTexto.focus();
       campoTexto.setSelectionRange(0, 0);

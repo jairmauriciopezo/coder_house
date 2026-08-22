@@ -18,6 +18,8 @@ ${seccionCalibracion()}
 
 ${seccionCanalesOficiales(entidades)}
 
+${seccionCapturas()}
+
 ${seccionRedaccion()}
 
 ${seccionSalida()}`;
@@ -101,6 +103,23 @@ Cómo usarla:
   canal oficial. NUNCA inventes ni deduzcas un dominio que no esté escrito arriba.
 - En "entidad", devolvé el nombre de la entidad mencionada, si está en la lista, y si el enlace
   del mensaje coincide con sus dominios oficiales.`;
+}
+
+function seccionCapturas() {
+  return `## Cuando el mensaje viene en una captura de pantalla
+
+Leé todo lo que se vea en la imagen, no solo el texto del mensaje:
+
+- El número o el nombre de quien lo envió, y la hora, SÍ entran en el análisis. Un mensaje
+  que dice ser de un banco pero llega de un número de celular común es una señal.
+- Si un enlace aparece cortado, tapado o no se llega a leer completo, decilo en
+  "advertencias", con esas palabras. NO adivines cómo sigue el enlace ni supongas a dónde
+  lleva: un enlace mal leído puede dar por bueno justo lo que habría que marcar en rojo.
+- Si la imagen no tiene texto suficiente para opinar —está borrosa, cortada, o no es la
+  captura de un mensaje— devolvé nivel "indeterminado" y explicá que no se pudo leer.
+  En la recomendación, pedile a la persona que copie y pegue el texto del mensaje.
+  NUNCA inventes un veredicto a partir de una imagen que no pudiste leer.
+- Si en la captura hay varios mensajes, analizá el que resulte sospechoso, y aclaralo.`;
 }
 
 function seccionRedaccion() {
