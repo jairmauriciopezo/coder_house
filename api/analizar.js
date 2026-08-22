@@ -62,6 +62,7 @@
 //   IMAGEN_INVALIDA       El formato de imagen no está soportado.
 //   IMAGEN_DEMASIADO_PESADA
 //   SIN_CONFIGURAR        Falta la variable de entorno con la clave.
+//   SERVICIO_SATURADO     La API está con demanda alta y los reintentos no alcanzaron.
 //   FALLO_MODELO          La API respondió con error o algo no interpretable.
 //   TIEMPO_AGOTADO        La API demoró más de lo aceptable.
 
@@ -70,14 +71,23 @@ import { construirPromptSistema } from "./_prompt-sistema.js";
 
 // Modelo a usar. Cambiar SOLO este valor para probar otro.
 // Arrancamos con flash porque US-01 pide el resultado en menos de 8 segundos.
-// Si la precisión no alcanza el umbral de US-08, cambiar a "gemini-2.5-pro".
-const MODELO = "gemini-2.5-flash";
+// Si la precisión no alcanza el umbral de US-08, probar "gemini-3.1-pro-preview".
+// No usar los alias "-latest": cambian solos y arruinan la medición de US-08.
+const MODELO = "gemini-3.7-flash";
+
+// Modelo de respaldo, para cuando el principal está saturado. Los modelos de Gemini
+// devuelven 503 cuando tienen demanda alta, y no siempre los dos a la vez.
+const MODELO_RESPALDO = "gemini-3.5-flash";
 
 const URL_API = "https://generativelanguage.googleapis.com/v1beta/models";
 
-// Cuánto esperamos a la API antes de cortar. US-01 pide 8 segundos para el resultado;
-// dejamos algo de margen y la interfaz muestra el estado de carga mientras tanto.
-const TIEMPO_LIMITE_MS = 15000;
+// Cuánto esperamos a la API en cada intento. US-01 pide 8 segundos para el resultado;
+// medido, el modelo responde alrededor de 5, así que 12 deja margen sin colgar la página.
+const TIEMPO_LIMITE_MS = 12000;
+
+// Errores transitorios de la API: vale la pena reintentar.
+// 429 = demasiadas peticiones, 500/502/503/504 = problemas del lado de Google.
+const ESTADOS_TRANSITORIOS = [429, 500, 502, 503, 504];
 
 // Máximo de caracteres del mensaje. Por encima de esto es casi seguro que no es
 // un mensaje de WhatsApp o SMS, y solo encarece la llamada.
@@ -193,6 +203,16 @@ export default async function handler(peticion, respuesta) {
     // El detalle queda en los registros del servidor; a la persona le mostramos
     // algo que pueda entender y una salida.
     console.error("Fallo al analizar:", fallo);
+
+    if (fallo.transitorio) {
+      // Se agotaron los reintentos y el servicio sigue saturado.
+      return responderError(respuesta, 503, {
+        codigo: "SERVICIO_SATURADO",
+        mensaje: "El servicio está con mucha demanda. Esperá un momento y probá de nuevo.",
+        reintentable: true,
+      });
+    }
+
     return responderError(respuesta, 502, {
       codigo: "FALLO_MODELO",
       mensaje: "No pudimos revisar el mensaje ahora. Probá de nuevo en un momento.",
@@ -218,8 +238,35 @@ async function analizar(cuerpo, clave) {
     });
   }
 
-  const crudo = await llamarModelo({ clave, promptSistema, partes });
-  return normalizarResultado(crudo);
+  // Orden de intentos: el modelo principal dos veces y, si sigue saturado, el de respaldo.
+  const intentos = [
+    { modelo: MODELO, esperaPrevia: 0 },
+    { modelo: MODELO, esperaPrevia: 800 },
+    { modelo: MODELO_RESPALDO, esperaPrevia: 0 },
+  ];
+
+  let ultimoFallo;
+
+  for (const { modelo, esperaPrevia } of intentos) {
+    if (esperaPrevia) await esperar(esperaPrevia);
+
+    try {
+      const crudo = await llamarModelo({ clave, promptSistema, partes, modelo });
+      return normalizarResultado(crudo, modelo);
+    } catch (fallo) {
+      // Reintentar solo tiene sentido con fallos pasajeros. Si la clave es inválida
+      // o el modelo no existe, insistir no cambia nada.
+      if (!fallo.transitorio) throw fallo;
+      console.warn(`Intento con ${modelo} falló y se reintenta:`, fallo.message);
+      ultimoFallo = fallo;
+    }
+  }
+
+  throw ultimoFallo;
+}
+
+function esperar(milisegundos) {
+  return new Promise((listo) => setTimeout(listo, milisegundos));
 }
 
 // Arma el texto que ve el modelo con los datos que cargó la persona.
@@ -252,12 +299,12 @@ function construirMensajeUsuario(cuerpo) {
   return lineas.join("\n");
 }
 
-async function llamarModelo({ clave, promptSistema, partes }) {
+async function llamarModelo({ clave, promptSistema, partes, modelo }) {
   const cortador = new AbortController();
   const temporizador = setTimeout(() => cortador.abort(), TIEMPO_LIMITE_MS);
 
   try {
-    const respuestaApi = await fetch(`${URL_API}/${MODELO}:generateContent`, {
+    const respuestaApi = await fetch(`${URL_API}/${modelo}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -266,7 +313,7 @@ async function llamarModelo({ clave, promptSistema, partes }) {
       },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: promptSistema }] },
-        contents: [{ role: "user", parts }],
+        contents: [{ role: "user", parts: partes }],
         generationConfig: {
           // Sin creatividad: ante el mismo mensaje queremos el mismo veredicto (US-04).
           temperature: 0,
@@ -279,7 +326,11 @@ async function llamarModelo({ clave, promptSistema, partes }) {
 
     if (!respuestaApi.ok) {
       const detalle = await respuestaApi.text().catch(() => "");
-      throw new Error(`La API respondió ${respuestaApi.status}: ${detalle.slice(0, 500)}`);
+      const fallo = new Error(
+        `La API respondió ${respuestaApi.status}: ${detalle.slice(0, 500)}`
+      );
+      fallo.transitorio = ESTADOS_TRANSITORIOS.includes(respuestaApi.status);
+      throw fallo;
     }
 
     const datos = await respuestaApi.json();
@@ -318,7 +369,7 @@ function interpretarJson(texto) {
 
 // Deja el resultado con la forma exacta del contrato, venga como venga del modelo.
 // La interfaz tiene que poder confiar en que todos los campos existen.
-function normalizarResultado(crudo) {
+function normalizarResultado(crudo, modelo) {
   const nivel = NIVELES_VALIDOS.includes(crudo?.nivel) ? crudo.nivel : "indeterminado";
 
   const senales = Array.isArray(crudo?.senales)
@@ -342,7 +393,7 @@ function normalizarResultado(crudo) {
       ? crudo.advertencias.filter((a) => typeof a === "string" && a.trim() !== "")
       : [],
     limite: TEXTO_LIMITE,
-    meta: { simulado: false, modelo: MODELO },
+    meta: { simulado: false, modelo },
   };
 }
 
