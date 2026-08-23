@@ -257,14 +257,38 @@ export default async function handler(peticion, respuesta) {
 // La clave vive en GROQ_API_KEY. Se acepta GEMINI_API_KEY por compatibilidad con
 // los entornos que quedaron del proveedor anterior; conviene renombrarla.
 function leerClave() {
-  if (process.env.GROQ_API_KEY) return process.env.GROQ_API_KEY;
+  const desdeEntorno = process.env.GROQ_API_KEY ?? process.env.GEMINI_API_KEY;
+  if (desdeEntorno) return avisarSiEsNombreViejo(desdeEntorno);
 
-  if (process.env.GEMINI_API_KEY) {
+  // En Vercel la clave llega como variable de entorno del proyecto y no hace falta
+  // nada más. En una máquina de desarrollo es fácil arrancar el servidor sin
+  // --env-file y quedarse sin clave, así que probamos leer el .env nosotros.
+  cargarArchivoEnv();
+
+  const despues = process.env.GROQ_API_KEY ?? process.env.GEMINI_API_KEY;
+  return despues ? avisarSiEsNombreViejo(despues) : null;
+}
+
+function avisarSiEsNombreViejo(clave) {
+  if (!process.env.GROQ_API_KEY && process.env.GEMINI_API_KEY) {
     console.warn("Usando GEMINI_API_KEY. Renombrala a GROQ_API_KEY: el proveedor ahora es Groq.");
-    return process.env.GEMINI_API_KEY;
   }
+  return clave;
+}
 
-  return null;
+// Se intenta una sola vez: si no hay archivo, no insistimos en cada pedido.
+let envIntentado = false;
+
+function cargarArchivoEnv() {
+  if (envIntentado) return;
+  envIntentado = true;
+
+  try {
+    process.loadEnvFile(new URL("../.env", import.meta.url));
+  } catch {
+    // No hay .env, que es lo normal en producción. La clave tiene que venir
+    // de las variables de entorno del proyecto.
+  }
 }
 
 // ─── Análisis ────────────────────────────────────────────────────────────────

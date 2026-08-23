@@ -115,9 +115,20 @@ const DESCRIPCION = {
 async function principal() {
   const opciones = leerArgumentos(process.argv.slice(2));
 
+  // El .env se carga acá porque este chequeo corre antes de la primera llamada
+  // a la función, que es la que normalmente se encarga de leerlo.
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+    try {
+      process.loadEnvFile(new URL(".env", RAIZ));
+    } catch {
+      // No hay .env: el aviso de abajo explica qué falta.
+    }
+  }
+
   if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
     console.error("Falta GROQ_API_KEY.");
-    console.error("Corré:  node --env-file=.env scripts/medir.js");
+    console.error("Creá un archivo .env en la raíz del proyecto con:");
+    console.error("  GROQ_API_KEY=tu-clave");
     process.exit(1);
   }
 

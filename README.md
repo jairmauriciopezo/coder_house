@@ -21,7 +21,8 @@ Proyecto del desafío final de CoderCup T1.
 │  ├─ entidades.json       canales oficiales — lo carga el autor a mano
 │  └─ casos.json           set etiquetado de prueba — lo carga el autor a mano
 ├─ scripts/
-│  └─ medir.js             corre casos.json y reporta la precisión (US-08)
+│  ├─ medir.js             corre casos.json y reporta la precisión (US-08)
+│  └─ servidor.js          servidor local de desarrollo (no se usa en producción)
 ├─ HISTORIAS_DE_USUARIO.md especificación y criterios de aceptación
 └─ INSTRUCCIONES_CLAUDE_CODE.md brief de trabajo
 ```
@@ -65,13 +66,24 @@ hace una pausa entre casos.
 ## Desarrollo local
 
 ```bash
-npx vercel dev
+node scripts/servidor.js
 ```
+
+Abre el sitio en `http://localhost:3000`, sirviendo `index.html` y atendiendo
+`/api/analizar` con la misma función que corre en Vercel. No hace falta cuenta ni
+vincular el proyecto.
+
+La clave se lee sola del `.env`, así que no hay que pasar ningún parámetro. Si el
+servidor no la encuentra, la página muestra *"El servicio no está disponible en este
+momento"*: revisá que exista `.env` con `GROQ_API_KEY`.
+
+También sirve `npx vercel dev`, que además reproduce el enrutado de Vercel, pero pide
+iniciar sesión y vincular el proyecto.
 
 ## Medir la precisión
 
 ```bash
-node --env-file=.env scripts/medir.js
+node scripts/medir.js
 ```
 
 Recorre `data/casos.json`, llama al análisis y reporta aciertos, falsos positivos y falsos
