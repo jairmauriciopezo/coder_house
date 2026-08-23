@@ -316,70 +316,6 @@
   .tarjeta-error { border-left: 8px solid var(--calido); }
   .tarjeta-error p { margin: 0 0 .9rem; font-size: 1.05rem; }
   .tarjeta-error p:last-child { margin-bottom: 0; }
-
-  /* ── Planes (US-10) ─────────────────────────────────────────────────────── */
-  .planes { margin-top: 3rem; }
-
-  .planes > h2 { font-size: 1.3rem; margin: 0 0 .3rem; }
-
-  .planes > p { margin: 0 0 1.1rem; color: var(--texto-suave); }
-
-  .lista-planes { display: grid; gap: 1rem; }
-
-  @media (min-width: 46rem) {
-    .lista-planes { grid-template-columns: repeat(3, 1fr); align-items: start; }
-  }
-
-  .plan { display: flex; flex-direction: column; height: 100%; }
-
-  .plan[data-destacado] { border-color: var(--calido); border-width: 2px; }
-
-  .etiqueta-plan {
-    display: inline-block;
-    align-self: flex-start;
-    margin-bottom: .5rem;
-    padding: .2rem .65rem;
-    border-radius: 999px;
-    background: var(--calido);
-    color: #fff;
-    font-size: .82rem;
-    font-weight: 700;
-  }
-
-  .plan h3 { margin: 0; font-size: 1.2rem; }
-
-  .precio { margin: .5rem 0 .1rem; font-size: 1.9rem; font-weight: 700; }
-  .precio .por { font-size: .95rem; font-weight: 400; color: var(--texto-suave); }
-
-  .bajada { margin: .5rem 0 .9rem; color: var(--texto-suave); font-size: .95rem; }
-
-  .beneficios { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; gap: .5rem; }
-
-  .beneficios li { display: flex; gap: .5rem; align-items: flex-start; }
-
-  /* La marca decorativa no se lee en voz alta: el texto ya dice todo. */
-  .beneficios li::before {
-    content: "✓";
-    color: var(--verde);
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-
-  .beneficios li[data-limitado]::before { content: "•"; color: var(--terciario); }
-
-  .plan .boton-secundario { width: 100%; margin-top: auto; }
-
-  .nota-plan {
-    margin: .7rem 0 0;
-    padding: .6rem .75rem;
-    background: var(--gris-fondo);
-    border-radius: 8px;
-    font-size: .92rem;
-    color: var(--texto-suave);
-  }
-
-  .nota-plan[hidden] { display: none; }
-
   .pie {
     margin-top: 2.5rem;
     padding-top: 1.2rem;
@@ -479,52 +415,6 @@
     <!-- ── Resultado ── -->
     <section class="resultado" id="resultado" aria-live="polite" aria-atomic="true" hidden></section>
 
-    <!-- ── Planes (US-10, solo presentación) ── -->
-    <section class="planes" aria-labelledby="titulo-planes">
-      <h2 id="titulo-planes">Planes</h2>
-      <p>Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
-
-      <div class="lista-planes">
-        <article class="tarjeta plan">
-          <h3>Gratis</h3>
-          <p class="precio">S/0.00 <span class="por">/usuario</span></p>
-          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
-          <ul class="beneficios">
-            <li>Revisá hasta 10 mensajes sospechosos</li>
-            <li>Te avisamos si el enlace lleva a la página correcta</li>
-            <li data-limitado>Ves solo una parte de la lista de páginas oficiales</li>
-          </ul>
-          <button type="button" class="boton-secundario" data-plan="Gratis">Elegir Gratis</button>
-        </article>
-
-        <article class="tarjeta plan" data-destacado>
-          <span class="etiqueta-plan">El más elegido</span>
-          <h3>Get started</h3>
-          <p class="precio">S/9.99 <span class="por">/usuario</span></p>
-          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
-          <ul class="beneficios">
-            <li>Revisá hasta 200 mensajes sospechosos</li>
-            <li>Te avisamos si el enlace lleva a la página correcta</li>
-            <li>Ves la lista completa de páginas oficiales</li>
-          </ul>
-          <button type="button" class="boton-secundario" data-plan="Get started">Elegir Get started</button>
-        </article>
-
-        <article class="tarjeta plan">
-          <h3>Pro</h3>
-          <p class="precio">S/17.99 <span class="por">/usuario</span></p>
-          <p class="bajada">Empezá ya con los esenciales y conservá la seguridad de tus datos.</p>
-          <ul class="beneficios">
-            <li>Revisá todos los mensajes que quieras, sin límite</li>
-            <li>Te avisamos si el enlace lleva a la página correcta</li>
-            <li>Ves la lista completa de páginas oficiales</li>
-          </ul>
-          <button type="button" class="boton-secundario" data-plan="Pro">Elegir Pro</button>
-        </article>
-      </div>
-
-      <p class="nota-plan" id="nota-plan" role="status" hidden></p>
-    </section>
   </main>
 
   <footer class="pie">
@@ -548,7 +438,6 @@
   const textoBoton   = document.getElementById("texto-boton");
   const avisoVacio   = document.getElementById("aviso-vacio");
   const cajaResultado= document.getElementById("resultado");
-  const notaPlan     = document.getElementById("nota-plan");
 
   const entradaArchivo = document.getElementById("archivo");
   const botonSubir     = document.getElementById("boton-subir");
@@ -921,17 +810,6 @@
       campoTexto.focus();
       campoTexto.setSelectionRange(0, 0);
       campoTexto.scrollTop = 0;
-    });
-  });
-
-  // ── Planes (US-10) ─────────────────────────────────────────────────────
-  // Todavía no hay cobro. El botón lo dice, en vez de simular una compra.
-  document.querySelectorAll("[data-plan]").forEach(function (boton) {
-    boton.addEventListener("click", function () {
-      notaPlan.textContent =
-        "Todavía no se puede contratar el plan " + boton.getAttribute("data-plan") + ". " +
-        "Estamos preparando la forma de pago. Mientras tanto podés seguir usando la herramienta gratis.";
-      notaPlan.hidden = false;
     });
   });
 })();

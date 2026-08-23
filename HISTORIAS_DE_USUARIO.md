@@ -27,13 +27,9 @@ de la claridad, no de la funcionalidad.
 |---|---|
 | Imprescindible | US-01, US-02, US-03, US-04, US-05, US-06, US-08, US-09 |
 | Opcional (solo si sobra tiempo) | US-07 |
-| Posterior a la entrega | US-10 |
+| Descartada | US-10 |
 
 Si el tiempo aprieta, US-07 es lo primero que se descarta. Nada más se descarta.
-
-US-10 no entra en la entrega del 22 de agosto: en esta versión se construye **solo su
-frontend** (la sección de planes visible en la pantalla). Su parte funcional —cuentas,
-pagos y límites reales de uso— queda documentada para una versión posterior.
 
 ---
 
@@ -199,51 +195,14 @@ justamente lo que debería marcar en rojo.
 
 ---
 
-## US-10 · Elegir un plan de suscripción
+## US-10 · Elegir un plan de suscripción *(descartada)*
 
-> Como visitante, quiero ver qué planes existen y qué incluye cada uno, para saber si el
-> plan gratuito me alcanza o me conviene pagar.
+Se planteó una sección de planes de suscripción (Gratis, Get started y Pro) y llegó a
+implementarse su frontend. **Se quitó del producto el 22 de agosto de 2026**, por decisión
+del autor, antes de la entrega.
 
-**Estado:** en esta entrega se implementa **únicamente el frontend** (la sección de planes).
-No hay cuentas de usuario, ni cobro, ni conteo real de análisis consumidos.
-
-### Los tres planes
-
-| | Gratis | Get started | Pro |
-|---|---|---|---|
-| Precio | S/0.00 /usuario | S/9.99 /usuario | S/17.99 /usuario |
-| Análisis de mensajes | 10 | 200 | Ilimitados |
-| Redirección a página correcta | Sí | Sí | Sí |
-| Lista de enlaces oficiales | Acceso restringido | Acceso completo | Acceso completo |
-
-Bajada común a los tres: _"Empezá ya con los esenciales y conservá la seguridad de tus datos."_
-
-**Criterios de aceptación — frontend (esta entrega)**
-
-- [ ] Los tres planes se muestran en la misma pantalla, cada uno con su nombre, precio,
-      la bajada común y su lista de beneficios.
-- [ ] El precio se muestra con el formato `S/0.00 /usuario`, en soles, sin conversiones.
-- [ ] El plan intermedio (Get started) se destaca visualmente como recomendado.
-- [ ] Cada plan tiene un botón de acción; al no existir todavía el cobro, el botón informa
-      que la contratación aún no está disponible en vez de simular una compra.
-- [ ] La sección se ve correctamente desde 360 px de ancho: los planes se apilan en una
-      columna en celular, sin scroll horizontal.
-- [ ] La diferencia entre "acceso restringido" y "acceso completo" a la lista de enlaces
-      está explicada en lenguaje común, sin jerga.
-- [ ] La sección de planes no interfiere con US-01: el campo de análisis sigue visible al
-      abrir la página, sin scroll previo.
-
-**Criterios de aceptación — funcional (versión posterior, NO en esta entrega)**
-
-- [ ] Existen cuentas de usuario con autenticación.
-- [ ] El consumo de análisis se cuenta por usuario y se reinicia según el ciclo del plan.
-- [ ] Al agotar el cupo, el sistema lo informa con claridad y ofrece cambiar de plan,
-      sin perder el mensaje que la persona ya había pegado.
-- [ ] El cobro se procesa con una pasarela que opere en soles. **Pasarela sin definir.**
-- [ ] Ningún dato de pago se almacena en el proyecto.
-
-**Nota para quien implemente:** no elijas ni integres una pasarela de pago por tu cuenta.
-La decisión está pendiente y el brief prohíbe agregar dependencias no aprobadas.
+No queda nada de eso en la interfaz ni en el código. El producto no tiene cuentas de
+usuario, ni cobro, ni límites de uso por persona.
 
 ---
 
@@ -296,8 +255,8 @@ más costoso del producto.
 No entra en esta versión, y conviene decirlo explícitamente en la presentación:
 
 - Cuentas de usuario, login o perfiles.
-- Cobro real, pasarela de pago y conteo de consumo por usuario (la sección de planes de
-  US-10 es solo presentación; nada de lo que muestra está conectado a un backend).
+- Planes de suscripción, cobro, pasarela de pago y conteo de consumo por usuario
+  (ver US-10, descartada).
 - Análisis de audios o videos.
 - Consulta a bases externas de números reportados.
 - Integración con WhatsApp o cualquier servicio de mensajería.
