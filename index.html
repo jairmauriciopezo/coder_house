@@ -1,1074 +1,1564 @@
 <!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>¿Este mensaje es una estafa?</title>
-<meta name="description" content="Pegá un mensaje sospechoso de WhatsApp o SMS y te decimos qué señales tiene.">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="φVIEWER: reporta y analiza enlaces sospechosos, verifica mensajes de phishing y protege tus datos."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>φVIEWER — Detección de phishing</title>
 
-<script>
-  // Se aplica el tema antes de pintar nada, para que la pantalla no arranque
-  // en claro y salte a oscuro un instante después.
-  (function () {
-    try {
-      const guardado = localStorage.getItem("tema");
-      if (guardado === "claro" || guardado === "oscuro") {
-        document.documentElement.setAttribute("data-tema", guardado);
+    <style>
+      /* ---------- Reset ---------- */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
       }
-    } catch {
-      // Si el navegador no deja guardar nada, se usa la preferencia del sistema.
-    }
-  })();
-</script>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-<style>
-  /* ═══════════════════════════════════════════════════════════════════════
-     PALETA
-     Los cinco colores de marca. El semáforo de riesgo NO sale de acá: rojo,
-     amarillo y verde tienen que leerse como tales aunque no combinen con
-     la paleta. Es una señal de peligro, no decoración.
-     ═══════════════════════════════════════════════════════════════════════ */
-  :root {
-    --menta:   #8be8cb;
-    --azul:    #7ea2aa;
-    --violeta: #888da7;
-    --malva:   #9c7a97;
-    --tinta:   #303633;
-
-    /* ── Modo claro ── */
-    --fondo:       #f4f1ea;
-    --superficie:  #ffffff;
-    --texto:       var(--tinta);
-    --texto-suave: #565f5a;
-    --borde:       var(--tinta);
-    --sombra:      var(--tinta);
-    --hueco:       #e8e4da;
-
-    /* Semáforo: los mismos en los dos modos. Al ir sobre un bloque de color
-       propio, el contraste es del texto contra ese bloque, no contra la página. */
-    --rojo:     #c1121f;
-    --amarillo: #ffb703;
-    --verde:    #14663f;
-    --neutro:   #565f5a;
-
-    --sobre-rojo:     #ffffff;
-    --sobre-amarillo: #2a1f00;
-    --sobre-verde:    #ffffff;
-    --sobre-neutro:   #ffffff;
-
-    --grosor: 3px;
-    --salto: 6px;
-
-    --titulos: "Cal Sans", "Archivo Black", Impact, system-ui, sans-serif;
-    --texto-fuente: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-
-  /* ── Modo oscuro por preferencia del sistema ──
-     Solo se aplica si la persona no eligió el claro a mano. */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-tema="claro"]) {
-      --fondo:       #1c201e;
-      --superficie:  #262b28;
-      --texto:       #f2f0ea;
-      --texto-suave: #b3bab5;
-      --borde:       #f2f0ea;
-      --sombra:      #000000;
-      --hueco:       #333937;
-    }
-  }
-
-  /* ── Modo oscuro elegido a mano ── */
-  :root[data-tema="oscuro"] {
-    --fondo:       #1c201e;
-    --superficie:  #262b28;
-    --texto:       #f2f0ea;
-    --texto-suave: #b3bab5;
-    --borde:       #f2f0ea;
-    --sombra:      #000000;
-    --hueco:       #333937;
-  }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     BASE
-     ═══════════════════════════════════════════════════════════════════════ */
-  * { box-sizing: border-box; }
-
-  html {
-    -webkit-text-size-adjust: 100%;
-    background: var(--fondo);
-  }
-
-  body {
-    margin: 0;
-    background: var(--fondo);
-    color: var(--texto);
-    font-family: var(--texto-fuente);
-    font-size: 17px;
-    line-height: 1.55;
-  }
-
-  .envoltorio {
-    max-width: 46rem;
-    margin: 0 auto;
-    padding: 1rem 1rem 4rem;
-  }
-
-  /* Bloque brutalista: borde grueso y sombra dura, sin difuminado ni curvas. */
-  .bloque {
-    background: var(--superficie);
-    border: var(--grosor) solid var(--borde);
-    box-shadow: var(--salto) var(--salto) 0 var(--sombra);
-  }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     ENCABEZADO
-     Compacto a propósito: el campo de texto tiene que verse al abrir la
-     página en un celular, sin hacer scroll (US-01).
-     ═══════════════════════════════════════════════════════════════════════ */
-  .encabezado { padding: .7rem 0 1.1rem; }
-
-  /* El interruptor va en su propia fila: si comparte línea con el título, lo
-     encajona y en un celular angosto el título se parte en cuatro renglones,
-     empujando el botón de analizar fuera de la primera pantalla. */
-  .barra {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: .9rem;
-  }
-
-  .marca {
-    font-size: .74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .16em;
-    color: var(--texto-suave);
-  }
-
-  h1 {
-    font-family: var(--titulos);
-    font-weight: 400;
-    /* Tipografía suiza: escala grande, interlineado corto, alineado a la izquierda. */
-    font-size: clamp(2.1rem, 9vw, 3.4rem);
-    line-height: .95;
-    letter-spacing: -.02em;
-    margin: 0;
-    text-transform: uppercase;
-  }
-
-  .bajada {
-    margin: .6rem 0 0;
-    max-width: 30rem;
-    color: var(--texto-suave);
-    font-size: 1rem;
-  }
-
-  /* Selector de modo oscuro. */
-  .interruptor {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: .45rem;
-    min-height: 44px;
-    padding: .4rem .8rem;
-    font-family: var(--texto-fuente);
-    font-size: .78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    color: var(--texto);
-    background: var(--superficie);
-    border: var(--grosor) solid var(--borde);
-    box-shadow: 3px 3px 0 var(--sombra);
-    cursor: pointer;
-  }
-
-  .interruptor:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--sombra); }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     FORMULARIO
-     ═══════════════════════════════════════════════════════════════════════ */
-  .panel { padding: 1.2rem; }
-
-  label, .rotulo {
-    display: block;
-    font-size: .8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .09em;
-    margin-bottom: .5rem;
-  }
-
-  textarea, input[type="text"], select {
-    width: 100%;
-    font-family: var(--texto-fuente);
-    /* 16px como mínimo: menos que eso hace que el iPhone acerque la pantalla. */
-    font-size: 16px;
-    color: var(--texto);
-    background: var(--fondo);
-    border: var(--grosor) solid var(--borde);
-    border-radius: 0;
-    padding: .75rem .85rem;
-  }
-
-  textarea { min-height: 8.5rem; resize: vertical; display: block; }
-
-  textarea::placeholder, input::placeholder { color: var(--texto-suave); }
-
-  textarea:focus-visible, input:focus-visible, select:focus-visible,
-  button:focus-visible, summary:focus-visible {
-    outline: var(--grosor) solid var(--malva);
-    outline-offset: 3px;
-  }
-
-  .ayuda {
-    color: var(--texto-suave);
-    font-size: .9rem;
-    margin: .5rem 0 0;
-  }
-
-  /* ── Subida de captura (US-09) ── */
-  .zona-imagen {
-    margin-top: 1.2rem;
-    padding-top: 1.2rem;
-    border-top: var(--grosor) dashed var(--borde);
-  }
-
-  .entrada-archivo { display: none; }
-
-  .vista-previa { margin-top: .9rem; }
-  .vista-previa[hidden] { display: none; }
-
-  .marco-previa {
-    display: flex;
-    gap: .9rem;
-    align-items: flex-start;
-    padding: .8rem;
-    background: var(--hueco);
-    border: var(--grosor) solid var(--borde);
-  }
-
-  .marco-previa img {
-    width: 78px;
-    height: 78px;
-    object-fit: cover;
-    border: var(--grosor) solid var(--borde);
-    flex-shrink: 0;
-  }
-
-  .datos-previa { flex: 1; min-width: 0; }
-
-  .datos-previa p {
-    margin: 0 0 .6rem;
-    font-size: .9rem;
-    color: var(--texto-suave);
-    overflow-wrap: anywhere;
-  }
-
-  /* ── Campos opcionales ── */
-  .opcionales { margin-top: 1.2rem; }
-
-  .opcionales summary {
-    cursor: pointer;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    font-size: .8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .09em;
-    color: var(--texto);
-  }
-
-  .campos-opcionales { display: grid; gap: 1rem; padding-top: .5rem; }
-
-  @media (min-width: 32rem) {
-    .campos-opcionales { grid-template-columns: 1fr 12rem; }
-  }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     BOTONES
-     ═══════════════════════════════════════════════════════════════════════ */
-  .boton-principal {
-    width: 100%;
-    min-height: 60px;
-    margin-top: 1.3rem;
-    font-family: var(--titulos);
-    font-size: 1.4rem;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: .01em;
-    color: var(--tinta);
-    background: var(--menta);
-    border: var(--grosor) solid var(--tinta);
-    border-radius: 0;
-    box-shadow: var(--salto) var(--salto) 0 var(--tinta);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .6rem;
-  }
-
-  .boton-principal:active:not(:disabled) {
-    transform: translate(var(--salto), var(--salto));
-    box-shadow: 0 0 0 var(--tinta);
-  }
-
-  .boton-principal:disabled { cursor: progress; }
-
-  .boton-secundario {
-    font-family: var(--texto-fuente);
-    font-size: .85rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    min-height: 44px;
-    padding: .5rem .9rem;
-    color: var(--texto);
-    background: var(--superficie);
-    border: var(--grosor) solid var(--borde);
-    border-radius: 0;
-    box-shadow: 3px 3px 0 var(--sombra);
-    cursor: pointer;
-  }
-
-  .boton-secundario:active {
-    transform: translate(3px, 3px);
-    box-shadow: 0 0 0 var(--sombra);
-  }
-
-  /* Rueda de carga del botón. */
-  .rueda {
-    width: 1em; height: 1em;
-    border: var(--grosor) solid rgba(48, 54, 51, .25);
-    border-top-color: var(--tinta);
-    animation: girar .7s linear infinite;
-  }
-
-  @keyframes girar { to { transform: rotate(360deg); } }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rueda { animation-duration: 2.4s; }
-    .boton-principal:active, .boton-secundario:active, .interruptor:active { transform: none; }
-  }
-
-  /* ── Aviso de campo vacío ── */
-  .aviso-inline {
-    margin-top: .9rem;
-    padding: .75rem .9rem;
-    background: var(--amarillo);
-    color: var(--sobre-amarillo);
-    border: var(--grosor) solid var(--tinta);
-    font-weight: 700;
-  }
-
-  .aviso-inline[hidden] { display: none; }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     EJEMPLOS
-     ═══════════════════════════════════════════════════════════════════════ */
-  .ejemplos { margin-top: 2.2rem; }
-
-  h2 {
-    font-family: var(--titulos);
-    font-weight: 400;
-    font-size: 1.5rem;
-    line-height: 1.05;
-    letter-spacing: -.01em;
-    margin: 0 0 .8rem;
-    text-transform: uppercase;
-  }
-
-  .lista-ejemplos { display: flex; flex-wrap: wrap; gap: .6rem; }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     RESULTADO
-     ═══════════════════════════════════════════════════════════════════════ */
-  .resultado { margin-top: 2.2rem; }
-  .resultado[hidden] { display: none; }
-
-  /* El nivel se dice con la palabra escrita, no solo con el color (US-02). */
-  .franja {
-    padding: 1rem 1.2rem;
-    border-bottom: var(--grosor) solid var(--tinta);
-    background: var(--neutro);
-    color: var(--sobre-neutro);
-  }
-
-  [data-nivel="rojo"]     .franja { background: var(--rojo);     color: var(--sobre-rojo); }
-  [data-nivel="amarillo"] .franja { background: var(--amarillo); color: var(--sobre-amarillo); }
-  [data-nivel="verde"]    .franja { background: var(--verde);    color: var(--sobre-verde); }
-
-  .franja .nivel-corto {
-    display: block;
-    font-size: .78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .12em;
-    opacity: .85;
-    margin-bottom: .25rem;
-  }
-
-  .franja .etiqueta {
-    display: block;
-    font-family: var(--titulos);
-    font-size: clamp(1.4rem, 6vw, 2rem);
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .cuerpo-resultado { padding: 1.2rem; }
-
-  .resumen {
-    font-size: 1.12rem;
-    font-weight: 500;
-    margin: 0;
-  }
-
-  .titulo-bloque {
-    font-size: .78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .12em;
-    color: var(--texto-suave);
-    margin: 1.6rem 0 .7rem;
-  }
-
-  .senales { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
-
-  .senales li {
-    padding: .85rem;
-    background: var(--hueco);
-    border-left: var(--salto) solid var(--malva);
-  }
-
-  .senales strong { display: block; margin-bottom: .2rem; }
-  .senales span { color: var(--texto-suave); font-size: .95rem; }
-
-  .recomendacion {
-    margin-top: 1.6rem;
-    padding: 1rem;
-    background: var(--menta);
-    color: var(--tinta);
-    border: var(--grosor) solid var(--tinta);
-  }
-
-  .recomendacion strong {
-    display: block;
-    font-size: .78rem;
-    text-transform: uppercase;
-    letter-spacing: .12em;
-    margin-bottom: .35rem;
-  }
-
-  .avisos {
-    margin: 1.2rem 0 0;
-    padding: .8rem .9rem .8rem 1.9rem;
-    background: var(--hueco);
-    border-left: var(--salto) solid var(--azul);
-    color: var(--texto-suave);
-    font-size: .95rem;
-  }
-
-  /* Advertencia de límite: aparece SIEMPRE con el resultado (US-02). */
-  .limite {
-    margin: 1.6rem 0 0;
-    padding-top: 1rem;
-    border-top: var(--grosor) dashed var(--borde);
-    color: var(--texto-suave);
-    font-size: .92rem;
-  }
-
-  /* ── Error ── */
-  .panel-error { padding: 1.2rem; border-left: var(--salto) solid var(--malva); }
-  .panel-error p { margin: 0 0 1rem; font-size: 1.05rem; }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     PIE
-     ═══════════════════════════════════════════════════════════════════════ */
-  .pie {
-    margin-top: 3rem;
-    padding: 1rem 1.1rem;
-    border: var(--grosor) solid var(--borde);
-    background: var(--hueco);
-    color: var(--texto-suave);
-    font-size: .9rem;
-  }
-
-  .pie p { margin: 0; }
-
-  .solo-lectores {
-    position: absolute; width: 1px; height: 1px;
-    padding: 0; margin: -1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-
-  /* ═══════════════════════════════════════════════════════════════════════
-     PANTALLAS ANGOSTAS
-     US-01 pide que el campo de texto se vea al abrir, sin desplazar. Apretamos
-     los espacios para que además entre el botón: en un celular chico, tener que
-     buscar el botón hacia abajo es justo lo que no queremos.
-     ═══════════════════════════════════════════════════════════════════════ */
-  @media (max-width: 26rem) {
-    .envoltorio { padding: .7rem .7rem 3rem; }
-    .encabezado { padding: .4rem 0 .9rem; }
-    .barra { margin-bottom: .7rem; }
-    .bajada { margin-top: .45rem; font-size: .95rem; }
-
-    .panel { padding: .9rem; }
-    textarea { min-height: 5.6rem; }
-    .ayuda { margin-top: .35rem; font-size: .85rem; }
-
-    .zona-imagen { margin-top: .75rem; padding-top: .75rem; }
-    .opcionales { margin-top: .75rem; }
-    .opcionales summary { min-height: 44px; }
-    .boton-principal { margin-top: .9rem; min-height: 56px; font-size: 1.25rem; }
-  }
-</style>
-</head>
-<body>
-<div class="envoltorio">
-
-  <header class="encabezado">
-    <div class="barra">
-      <span class="marca">Detector de estafas</span>
-
-      <button type="button" class="interruptor" id="interruptor-tema" aria-pressed="false">
-        <span aria-hidden="true" id="icono-tema">◐</span>
-        <span id="texto-tema">Oscuro</span>
-      </button>
-    </div>
-
-    <h1>¿Este mensaje<br>es una estafa?</h1>
-    <p class="bajada">Pegá el mensaje que te llegó y te decimos qué señales tiene.</p>
-  </header>
-
-  <main>
-    <!-- ── Formulario de análisis (US-01) ── -->
-    <section class="bloque panel" aria-labelledby="titulo-formulario">
-      <h2 id="titulo-formulario" class="solo-lectores">Analizar un mensaje</h2>
-
-      <form id="formulario" novalidate>
-        <label for="texto">Pegá acá el mensaje</label>
-        <textarea id="texto" name="texto" maxlength="5000"
-                  placeholder="Por ejemplo: “Su cuenta será bloqueada hoy. Ingrese a…”"
-                  aria-describedby="ayuda-texto"></textarea>
-        <p id="ayuda-texto" class="ayuda">Podés pegarlo tal como te llegó, con errores y todo.</p>
-
-        <div class="zona-imagen">
-          <span class="rotulo">¿Preferís no tocar el mensaje?</span>
-          <input type="file" id="archivo" class="entrada-archivo" accept="image/jpeg,image/png">
-          <button type="button" class="boton-secundario" id="boton-subir">Subir una captura</button>
-
-          <div class="vista-previa" id="vista-previa" hidden>
-            <div class="marco-previa">
-              <img id="imagen-previa" alt="Vista previa de la captura que vas a analizar">
-              <div class="datos-previa">
-                <p id="datos-imagen"></p>
-                <button type="button" class="boton-secundario" id="boton-quitar">Quitar</button>
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: #ffffff;
+        min-height: 100vh;
+      }
+
+      img {
+        max-width: 100%;
+        display: block;
+      }
+
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+
+      button {
+        font: inherit;
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0;
+        color: inherit;
+      }
+
+      input,
+      textarea {
+        font: inherit;
+      }
+
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      /* ---------- Design tokens ---------- */
+      :root {
+        --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+        --font-heading: 'Cal Sans', 'Inter', system-ui, sans-serif;
+
+        --color-brand-dark: #303634;
+        --color-brand-forest: #2a2a2a;
+        --color-brand-sage: #5e8f80;
+        --color-brand-mint: #8be8cb;
+        --color-brand-mauve: #9d7a98;
+        --color-brand-mist: #80a1aa;
+      }
+
+      /* ---------- Keyframes ---------- */
+      @keyframes fade-in-up {
+        from {
+          opacity: 0;
+          transform: translateY(28px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+
+      .anim-fade-in-up {
+        animation: fade-in-up 0.8s ease-out both;
+      }
+
+      .anim-fade-in {
+        animation: fade-in 0.8s ease-out both;
+      }
+
+      .anim-float {
+        animation: float 6s ease-in-out infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+
+      /* ---------- Scroll reveal (portado de Reveal.jsx) ---------- */
+      .reveal {
+        opacity: 0;
+        transition-property: opacity, transform;
+        transition-timing-function: ease-out;
+        transition-duration: 700ms;
+        transition-delay: var(--reveal-delay, 0ms);
+      }
+
+      .reveal[data-direction='up'] {
+        transform: translateY(40px);
+      }
+      .reveal[data-direction='down'] {
+        transform: translateY(-40px);
+      }
+      .reveal[data-direction='left'] {
+        transform: translateX(-40px);
+      }
+      .reveal[data-direction='right'] {
+        transform: translateX(40px);
+      }
+      .reveal[data-direction='none'] {
+        transform: none;
+      }
+
+      .reveal.is-visible {
+        opacity: 1;
+        transform: translate(0, 0);
+      }
+
+      /* ---------- Layout helpers ---------- */
+      .container {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem; /* max-w-6xl */
+      }
+
+      /* ================= NAVBAR ================= */
+      .navbar {
+        position: fixed;
+        inset-inline: 0;
+        top: 0;
+        z-index: 50;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        padding-top: 1.5rem;
+        transition: padding 0.3s ease;
+      }
+
+      .navbar.is-scrolled {
+        padding-top: 0.75rem;
+      }
+
+      @media (min-width: 640px) {
+        .navbar {
+          padding-left: 2rem;
+          padding-right: 2rem;
+          padding-top: 2rem;
+        }
+        .navbar.is-scrolled {
+          padding-top: 0.75rem;
+        }
+      }
+
+      .navbar__bar {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: 2rem;
+        background: rgba(42, 42, 42, 0.9);
+        padding: 1rem 1.5rem;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.25),
+          0 4px 6px -4px rgba(0, 0, 0, 0.25);
+        transition: box-shadow 0.3s ease;
+      }
+
+      @media (min-width: 640px) {
+        .navbar__bar {
+          padding-left: 2rem;
+          padding-right: 2rem;
+        }
+      }
+
+      .navbar.is-scrolled .navbar__bar {
+        box-shadow:
+          0 20px 25px -5px rgba(0, 0, 0, 0.4),
+          0 8px 10px -6px rgba(0, 0, 0, 0.4),
+          0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+
+      .navbar__logo {
+        font-family: var(--font-heading);
+        font-size: 1.5rem;
+        font-weight: 500;
+        color: #ffffff;
+      }
+
+      @media (min-width: 640px) {
+        .navbar__logo {
+          font-size: 1.875rem;
+        }
+      }
+
+      .navbar__logo span {
+        color: var(--color-brand-mint);
+      }
+
+      .navbar__links {
+        display: none;
+        align-items: center;
+        gap: 2rem;
+      }
+
+      @media (min-width: 768px) {
+        .navbar__links {
+          display: flex;
+        }
+      }
+
+      .navbar__links a {
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: #ffffff;
+        transition: color 0.2s ease;
+      }
+
+      .navbar__links a:hover {
+        color: var(--color-brand-mint);
+      }
+
+      .navbar__links a.is-active {
+        color: var(--color-brand-mint);
+      }
+
+      .navbar__cta {
+        display: none;
+        border-radius: 9999px;
+        background: #ffffff;
+        padding: 0.625rem 1.5rem;
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: var(--color-brand-forest);
+        transition: transform 0.3s ease;
+      }
+
+      @media (min-width: 768px) {
+        .navbar__cta {
+          display: inline-block;
+        }
+      }
+
+      .navbar__cta:hover {
+        transform: scale(1.05);
+      }
+
+      .navbar__toggle {
+        color: #ffffff;
+        transition: transform 0.2s ease;
+        display: block;
+      }
+
+      @media (min-width: 768px) {
+        .navbar__toggle {
+          display: none;
+        }
+      }
+
+      .navbar__toggle:active {
+        transform: scale(0.9);
+      }
+
+      .navbar__toggle-icons {
+        position: relative;
+        display: block;
+        width: 1.75rem;
+        height: 1.75rem;
+      }
+
+      .navbar__toggle-icons svg {
+        position: absolute;
+        inset: 0;
+        width: 1.75rem;
+        height: 1.75rem;
+        transition: all 0.2s ease;
+      }
+
+      .icon-menu {
+        opacity: 1;
+        transform: rotate(0deg);
+      }
+
+      .icon-close {
+        opacity: 0;
+        transform: rotate(-90deg);
+      }
+
+      .navbar.is-open .icon-menu {
+        opacity: 0;
+        transform: rotate(90deg);
+      }
+
+      .navbar.is-open .icon-close {
+        opacity: 1;
+        transform: rotate(0deg);
+      }
+
+      .navbar__mobile-wrap {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        display: grid;
+        grid-template-rows: 0fr;
+        overflow: hidden;
+        opacity: 0;
+        transition: all 0.3s ease-out;
+      }
+
+      @media (min-width: 768px) {
+        .navbar__mobile-wrap {
+          display: none;
+        }
+      }
+
+      .navbar.is-open .navbar__mobile-wrap {
+        margin-top: 0.5rem;
+        grid-template-rows: 1fr;
+        opacity: 1;
+      }
+
+      .navbar__mobile {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        border-radius: 1.5rem;
+        background: rgba(42, 42, 42, 0.95);
+        padding: 1rem;
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.1),
+          0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      }
+
+      .navbar__mobile a {
+        border-radius: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: #ffffff;
+        transform: translateY(-8px);
+        opacity: 0;
+        transition: all 0.3s ease;
+      }
+
+      .navbar.is-open .navbar__mobile a {
+        transform: translateY(0);
+        opacity: 1;
+      }
+
+      .navbar__mobile a:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .navbar__mobile-cta {
+        margin-top: 0.25rem;
+        text-align: center;
+        border-radius: 9999px;
+        background: #ffffff;
+        color: var(--color-brand-forest) !important;
+      }
+
+      /* ================= HERO ================= */
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding-top: 10rem;
+        padding-bottom: 5rem;
+        background-image: linear-gradient(
+          180deg,
+          #2a2a2a 3%,
+          #303634 23%,
+          #47635a 50%,
+          #5e8f80 73%,
+          #8be8cb 92%
+        );
+      }
+
+      @media (min-width: 640px) {
+        .hero {
+          padding-top: 12rem;
+          padding-bottom: 7rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .hero {
+          padding-top: 11rem;
+        }
+      }
+
+      .hero__grid {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        align-items: center;
+        gap: 3rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
+      }
+
+      @media (min-width: 640px) {
+        .hero__grid {
+          padding-left: 2rem;
+          padding-right: 2rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .hero__grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 2.5rem;
+        }
+      }
+
+      .hero__image-wrap {
+        order: 1;
+      }
+
+      .hero__image-wrap img {
+        margin-left: auto;
+        margin-right: auto;
+        width: 100%;
+        object-fit: contain;
+      }
+
+      .hero__copy {
+        order: 2;
+        text-align: center;
+      }
+
+      @media (min-width: 1024px) {
+        .hero__copy {
+          text-align: left;
+        }
+      }
+
+      .hero__title {
+        font-family: var(--font-heading);
+        font-size: 13vw;
+        font-weight: 500;
+        line-height: 0.95;
+        color: #ffffff;
+      }
+
+      @media (min-width: 640px) {
+        .hero__title {
+          font-size: 4.5rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .hero__title {
+          font-size: 6rem;
+        }
+      }
+
+      .hero__title span {
+        display: block;
+      }
+
+      .hero__title .is-mint {
+        color: var(--color-brand-mint);
+      }
+
+      .hero__subtitle {
+        margin: 1.5rem auto 0;
+        max-width: 28rem;
+        font-size: 1.125rem;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      @media (min-width: 640px) {
+        .hero__subtitle {
+          font-size: 1.25rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .hero__subtitle {
+          margin-left: 0;
+          margin-right: 0;
+        }
+      }
+
+      .hero__cta {
+        margin-top: 2rem;
+        display: inline-block;
+        border-radius: 9999px;
+        background: #ffffff;
+        padding: 1rem 2rem;
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: var(--color-brand-forest);
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.1),
+          0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+      }
+
+      @media (min-width: 640px) {
+        .hero__cta {
+          font-size: 1.25rem;
+        }
+      }
+
+      .hero__cta:hover {
+        transform: scale(1.05);
+      }
+
+      .hero__cta .is-sage {
+        color: var(--color-brand-sage);
+      }
+
+      /* ================= VERIFY ================= */
+      .verify {
+        background: linear-gradient(180deg, var(--color-brand-mint), var(--color-brand-mist));
+        padding: 5rem 1rem;
+      }
+
+      @media (min-width: 640px) {
+        .verify {
+          padding: 7rem 2rem;
+        }
+      }
+
+      .verify__grid {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        align-items: center;
+        gap: 3rem;
+      }
+
+      @media (min-width: 1024px) {
+        .verify__grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 4rem;
+        }
+      }
+
+      .verify__text {
+        text-align: center;
+      }
+
+      @media (min-width: 1024px) {
+        .verify__text {
+          text-align: left;
+        }
+      }
+
+      .verify__text h2 {
+        font-family: var(--font-heading);
+        font-size: 2.25rem;
+        font-weight: 500;
+        line-height: 1.25;
+        color: var(--color-brand-dark);
+      }
+
+      @media (min-width: 640px) {
+        .verify__text h2 {
+          font-size: 3rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .verify__text h2 {
+          font-size: 3.75rem;
+        }
+      }
+
+      .verify__text h2 .is-mauve {
+        color: var(--color-brand-mauve);
+      }
+
+      .verify__text p {
+        margin: 1.5rem auto 0;
+        max-width: 36rem;
+        font-size: 1rem;
+        line-height: 1.6;
+        color: var(--color-brand-dark);
+      }
+
+      @media (min-width: 640px) {
+        .verify__text p {
+          font-size: 1.125rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .verify__text p {
+          margin-left: 0;
+          margin-right: 0;
+        }
+      }
+
+      .phone {
+        margin-left: auto;
+        margin-right: auto;
+        width: 280px;
+        border-radius: 2.5rem;
+        border: 10px solid #171717;
+        background: #171717;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+      }
+
+      @media (min-width: 640px) {
+        .phone {
+          width: 300px;
+        }
+      }
+
+      .phone__screen {
+        position: relative;
+        overflow: hidden;
+        border-radius: 2rem;
+        background: #f5f5f5;
+      }
+
+      .phone__notch {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        height: 1.5rem;
+        width: 7rem;
+        transform: translateX(-50%);
+        border-bottom-left-radius: 1rem;
+        border-bottom-right-radius: 1rem;
+        background: #171717;
+      }
+
+      .phone__status {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+        background: #e5e5e5;
+        padding: 2rem 1rem 0.75rem;
+        text-align: center;
+      }
+
+      .phone__status span {
+        font-family: var(--font-heading);
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #171717;
+      }
+
+      @media (min-width: 640px) {
+        .phone__status span {
+          font-size: 1rem;
+        }
+      }
+
+      .phone__body {
+        min-height: 280px;
+        padding: 1rem 1rem 0;
+      }
+
+      .phone__bubble {
+        max-width: 80%;
+        border-radius: 1rem;
+        background: var(--color-brand-mint);
+        padding: 0.75rem 1rem;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: #171717;
+      }
+
+      @media (min-width: 640px) {
+        .phone__bubble {
+          font-size: 0.875rem;
+        }
+      }
+
+      /* ================= SERVICES ================= */
+      .services {
+        background: linear-gradient(180deg, var(--color-brand-mist), #898da8);
+        padding: 5rem 1rem;
+      }
+
+      @media (min-width: 640px) {
+        .services {
+          padding: 7rem 2rem;
+        }
+      }
+
+      .services__inner {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        text-align: center;
+      }
+
+      .services__inner h2 {
+        font-family: var(--font-heading);
+        font-size: 2.25rem;
+        font-weight: 500;
+        color: var(--color-brand-dark);
+      }
+
+      @media (min-width: 640px) {
+        .services__inner h2 {
+          font-size: 3rem;
+        }
+      }
+
+      .services__inner h2 .is-mint {
+        color: var(--color-brand-mint);
+      }
+
+      .services__inner > .reveal > p {
+        margin-top: 1rem;
+        font-size: 1.125rem;
+        color: var(--color-brand-dark);
+      }
+
+      @media (min-width: 640px) {
+        .services__inner > .reveal > p {
+          font-size: 1.25rem;
+        }
+      }
+
+      .services__grid {
+        margin-top: 3.5rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+
+      @media (min-width: 640px) {
+        .services__grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .services__grid {
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+      }
+
+      .service-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        border-radius: 2.5rem;
+        background: rgba(255, 255, 255, 0.7);
+        padding: 2rem;
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.1),
+          0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        transition: transform 0.3s ease, opacity 0.7s ease-out;
+      }
+
+      .service-card:hover {
+        transform: translateY(-8px);
+      }
+
+      .service-card h3 {
+        font-family: var(--font-heading);
+        font-size: 1.5rem;
+        color: var(--color-brand-dark);
+      }
+
+      .service-card__icon {
+        margin-top: 1.5rem;
+        display: flex;
+        height: 8rem;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        border-radius: 1rem;
+        background: #ffffff;
+      }
+
+      .service-card__icon svg {
+        width: 3rem;
+        height: 3rem;
+        color: var(--color-brand-sage);
+      }
+
+      .service-card p {
+        margin-top: 1.5rem;
+        font-size: 1rem;
+        line-height: 1.6;
+        color: rgba(48, 54, 52, 0.9);
+      }
+
+      /* ================= CONTACT ================= */
+      .contact {
+        background: var(--color-brand-dark);
+      }
+
+      .contact__grid {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+
+      @media (min-width: 1024px) {
+        .contact__grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .contact__info {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2.5rem;
+        padding: 4rem 1.5rem;
+        background-image: linear-gradient(180deg, #303634 0%, #738e94 71%, #5e8f80 100%);
+      }
+
+      @media (min-width: 640px) {
+        .contact__info {
+          padding: 5rem 2.5rem;
+        }
+      }
+
+      .contact__info h2 {
+        font-family: var(--font-heading);
+        font-size: 3rem;
+        font-weight: 500;
+        color: #ffffff;
+      }
+
+      @media (min-width: 640px) {
+        .contact__info h2 {
+          font-size: 3.75rem;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        .contact__info h2 {
+          font-size: 4.5rem;
+        }
+      }
+
+      .contact__info > div > p {
+        margin-top: 1rem;
+        max-width: 24rem;
+        font-size: 1.125rem;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .contact__list {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .contact__list li {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        color: #ffffff;
+      }
+
+      .contact__list .icon-badge {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.15);
+      }
+
+      .contact__list .icon-badge svg {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+
+      .contact__list span.label {
+        font-size: 1.125rem;
+        font-weight: 500;
+      }
+
+      .contact__form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        background: #0a0a0a;
+        padding: 4rem 1.5rem;
+      }
+
+      @media (min-width: 640px) {
+        .contact__form {
+          padding: 5rem 2.5rem;
+        }
+      }
+
+      .contact__form-row {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      @media (min-width: 640px) {
+        .contact__form-row {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .contact__form label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .contact__form label > span {
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: #ffffff;
+      }
+
+      .contact__form input[type='text'],
+      .contact__form input[type='email'],
+      .contact__form textarea {
+        border-radius: 1rem;
+        border: none;
+        background: #ffffff;
+        padding: 0.75rem 1rem;
+        color: var(--color-brand-dark);
+        box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+        outline: none;
+      }
+
+      .contact__form input[type='text']:focus,
+      .contact__form input[type='email']:focus,
+      .contact__form textarea:focus {
+        box-shadow: 0 0 0 2px var(--color-brand-mint);
+      }
+
+      .contact__form textarea {
+        resize: none;
+      }
+
+      .contact__form-policy {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .contact__form-policy input {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--color-brand-mint);
+      }
+
+      .contact__submit {
+        margin-left: auto;
+        margin-right: auto;
+        border-radius: 9999px;
+        border: none;
+        background: linear-gradient(90deg, var(--color-brand-mint), #dffff5);
+        padding: 0.75rem 2rem;
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: var(--color-brand-dark);
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.1),
+          0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        transition: transform 0.2s ease;
+      }
+
+      .contact__submit:hover {
+        transform: scale(1.05);
+      }
+
+      .contact__form-note {
+        text-align: center;
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.5);
+      }
+
+      /* ================= FOOTER ================= */
+      .site-footer {
+        background: #0a0a0a;
+        padding: 4rem 1rem;
+      }
+
+      @media (min-width: 640px) {
+        .site-footer {
+          padding: 5rem 2rem;
+        }
+      }
+
+      .site-footer__inner {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 72rem;
+      }
+
+      .footer-cta {
+        border-radius: 2.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        padding: 3.5rem 1.5rem;
+        text-align: center;
+        box-shadow:
+          0 20px 25px -5px rgba(0, 0, 0, 0.3),
+          0 8px 10px -6px rgba(0, 0, 0, 0.3);
+      }
+
+      @media (min-width: 640px) {
+        .footer-cta {
+          padding: 5rem 3rem;
+        }
+      }
+
+      .footer-cta h2 {
+        font-family: var(--font-heading);
+        font-size: 1.875rem;
+        font-weight: 500;
+        color: #ffffff;
+      }
+
+      @media (min-width: 640px) {
+        .footer-cta h2 {
+          font-size: 3rem;
+        }
+      }
+
+      .footer-cta p {
+        margin-top: 0.75rem;
+        font-size: 1.125rem;
+        color: rgba(255, 255, 255, 0.8);
+      }
+
+      @media (min-width: 640px) {
+        .footer-cta p {
+          font-size: 1.25rem;
+        }
+      }
+
+      .footer-cta a {
+        margin-top: 2rem;
+        display: inline-block;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, var(--color-brand-mint), #dffff5);
+        padding: 0.75rem 2rem;
+        font-family: var(--font-heading);
+        font-size: 1.125rem;
+        color: var(--color-brand-dark);
+        box-shadow:
+          0 10px 15px -3px rgba(0, 0, 0, 0.1),
+          0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+      }
+
+      .footer-cta a:hover {
+        transform: scale(1.05);
+      }
+
+      .site-footer__grid {
+        margin-top: 4rem;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 2rem;
+        row-gap: 3rem;
+      }
+
+      @media (min-width: 640px) {
+        .site-footer__grid {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+
+      .site-footer__brand {
+        grid-column: span 2 / span 2;
+        font-family: var(--font-heading);
+        font-size: 2.25rem;
+        color: #ffffff;
+      }
+
+      @media (min-width: 640px) {
+        .site-footer__brand {
+          grid-column: span 1 / span 1;
+        }
+      }
+
+      .site-footer__brand .is-mint {
+        color: var(--color-brand-mint);
+      }
+
+      .site-footer__col h3 {
+        font-family: var(--font-heading);
+        font-size: 1.25rem;
+        color: #ffffff;
+      }
+
+      .site-footer__col ul {
+        margin-top: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .site-footer__col a {
+        color: rgba(255, 255, 255, 0.8);
+        transition: color 0.2s ease;
+      }
+
+      .site-footer__col a:hover {
+        color: var(--color-brand-mint);
+      }
+
+      .site-footer__payment {
+        margin-top: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+
+      .site-footer__payment img {
+        height: 2.5rem;
+        width: auto;
+        border-radius: 0.375rem;
+      }
+
+      .site-footer__copyright {
+        margin-top: 4rem;
+        text-align: center;
+        font-size: 0.875rem;
+        color: rgba(255, 255, 255, 0.5);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ================= HERO (incluye navbar) ================= -->
+    <section id="top" class="hero">
+      <header class="navbar anim-fade-in-up" data-navbar>
+        <div class="navbar__bar">
+          <a href="#top" class="navbar__logo"><span>Φ</span>VIEWER</a>
+
+          <nav class="navbar__links">
+            <a href="#acerca-de">acerca de</a>
+            <a href="#servicios" class="is-active">servicios</a>
+            <a href="#contacto">contacto</a>
+          </nav>
+
+          <!-- TODO: válido recién al integrar con coder_house -->
+          <a href="detector.html" class="navbar__cta">acceder</a>
+
+          <button type="button" class="navbar__toggle" aria-label="Abrir menú" data-nav-toggle>
+            <span class="navbar__toggle-icons">
+              <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+              <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <div class="navbar__mobile-wrap">
+          <div class="navbar__mobile">
+            <a href="#acerca-de" data-nav-link style="transition-delay: 0ms">acerca de</a>
+            <a href="#servicios" data-nav-link style="transition-delay: 60ms">servicios</a>
+            <a href="#contacto" data-nav-link style="transition-delay: 120ms">contacto</a>
+            <!-- TODO: válido recién al integrar con coder_house -->
+            <a href="detector.html" class="navbar__mobile-cta" data-nav-link style="transition-delay: 180ms">acceder</a>
+          </div>
+        </div>
+      </header>
+
+      <div class="hero__grid">
+        <div class="hero__image-wrap anim-float">
+          <img
+            src="assets/img-hero.png"
+            alt="Persona usando φVIEWER para verificar un enlace sospechoso"
+            class="anim-fade-in-up"
+            style="animation-delay: 150ms"
+          />
+        </div>
+
+        <div class="hero__copy">
+          <h1 class="hero__title anim-fade-in-up">
+            <span class="is-mint">reporta y</span>
+            <span>analiza</span>
+          </h1>
+          <p class="hero__subtitle anim-fade-in-up" style="animation-delay: 120ms">
+            Reporta y analiza enlaces sospechosos y reduce el riesgo de vulneración de tu
+            dispositivo
+          </p>
+          <!-- TODO: válido recién al integrar con coder_house -->
+          <a href="detector.html" class="hero__cta anim-fade-in-up" style="animation-delay: 240ms">
+            empieza con φ<span class="is-sage">viewer</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VERIFY ================= -->
+    <section id="acerca-de" class="verify">
+      <div class="verify__grid">
+        <div class="reveal verify__text" data-direction="left">
+          <h2>
+            Selecciona y verifica <span class="is-mauve">enlaces sospechosos</span>
+          </h2>
+          <p>
+            φVIEWER es una plataforma pensada para prevenir el riesgo de estafas a los clientes
+            mediante de phishing que consiste en la duplicación de una página web para hacer
+            creer al usuario que se encuentra en una red oficial y que proporcione sus datos
+            personales para robar su identidad.
+          </p>
+        </div>
+
+        <div class="reveal" data-direction="right" data-delay="100">
+          <div class="phone">
+            <div class="phone__screen">
+              <div class="phone__notch"></div>
+              <div class="phone__status">
+                <span>+55 189 9203 ****</span>
+              </div>
+              <div class="phone__body">
+                <div class="phone__bubble">
+                  Paga la deuda de tu tarjeta AHORA MISMO. Ingresa a www.pagabella.com
+                </div>
               </div>
             </div>
           </div>
         </div>
-
-        <details class="opcionales">
-          <summary>Agregar datos del mensaje (opcional)</summary>
-          <div class="campos-opcionales">
-            <div>
-              <label for="remitente">¿De quién vino?</label>
-              <input type="text" id="remitente" name="remitente" maxlength="120"
-                     placeholder="Un número o un nombre" autocomplete="off">
-            </div>
-            <div>
-              <label for="canal">¿Por dónde llegó?</label>
-              <select id="canal" name="canal">
-                <option value="">No sé</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="sms">Mensaje de texto</option>
-              </select>
-            </div>
-          </div>
-          <p class="ayuda">No hace falta completarlos. Ayudan a afinar el resultado.</p>
-        </details>
-
-        <button type="submit" class="boton-principal" id="boton-analizar">
-          <span id="texto-boton">Revisar el mensaje</span>
-        </button>
-
-        <p class="aviso-inline" id="aviso-vacio" role="alert" hidden></p>
-      </form>
-    </section>
-
-    <!-- ── Ejemplos precargados (US-04) ── -->
-    <section class="ejemplos" aria-labelledby="titulo-ejemplos">
-      <h2 id="titulo-ejemplos">¿No tenés un mensaje a mano?</h2>
-      <div class="lista-ejemplos">
-        <button type="button" class="boton-secundario" data-ejemplo="estafa">Una estafa</button>
-        <button type="button" class="boton-secundario" data-ejemplo="legitimo">Uno normal</button>
-        <button type="button" class="boton-secundario" data-ejemplo="dudoso">Uno dudoso</button>
       </div>
     </section>
 
-    <!-- ── Resultado ── -->
-    <section class="resultado" id="resultado" aria-live="polite" aria-atomic="true" hidden></section>
-  </main>
-
-  <footer class="pie">
-    <p>
-      Revisamos lo que dice el mensaje y si el enlace corresponde al canal oficial.
-      No podemos confirmar quién lo envió de verdad.
-    </p>
-  </footer>
-
-</div>
-
-<script>
-(function () {
-  "use strict";
-
-  const formulario   = document.getElementById("formulario");
-  const campoTexto   = document.getElementById("texto");
-  const campoRemite  = document.getElementById("remitente");
-  const campoCanal   = document.getElementById("canal");
-  const boton        = document.getElementById("boton-analizar");
-  const textoBoton   = document.getElementById("texto-boton");
-  const avisoVacio   = document.getElementById("aviso-vacio");
-  const cajaResultado= document.getElementById("resultado");
-
-  const entradaArchivo = document.getElementById("archivo");
-  const botonSubir     = document.getElementById("boton-subir");
-  const botonQuitar    = document.getElementById("boton-quitar");
-  const vistaPrevia    = document.getElementById("vista-previa");
-  const imagenPrevia   = document.getElementById("imagen-previa");
-  const datosImagen    = document.getElementById("datos-imagen");
-
-  const interruptor = document.getElementById("interruptor-tema");
-  const iconoTema   = document.getElementById("icono-tema");
-  const textoTema   = document.getElementById("texto-tema");
-
-  // Los tres ejemplos de US-04. Cada uno tiene que dar siempre el mismo nivel.
-  const EJEMPLOS = {
-    estafa: {
-      texto: "BCP: Detectamos un acceso no autorizado a tu cuenta. Sera bloqueada en 24 horas. " +
-             "Valida tu identidad ahora en: bcp-verificacion-cliente.info/seguro",
-      canal: "sms",
-      remitente: "+51 921 448 210",
-    },
-    legitimo: {
-      texto: "Hola! Te confirmo la cita del martes a las 3 de la tarde en el consultorio. " +
-             "Si no podes venir avisame con tiempo asi le doy el turno a otra persona. Gracias!",
-      canal: "whatsapp",
-      remitente: "Consultorio Dra. Rosa",
-    },
-    dudoso: {
-      texto: "Hola! Soy Carlos, cambie de numero. Guardame asi te escribo por aca de ahora en mas.",
-      canal: "whatsapp",
-      remitente: "+51 987 220 145",
-    },
-  };
-
-  let analizando = false;
-
-  // La captura vive solo acá, en memoria, mientras dura el análisis.
-  // No se guarda en ningún lado, ni acá ni en el servidor.
-  let capturaCargada = null;
-  let urlPrevia = null;
-
-  // ── Modo oscuro ────────────────────────────────────────────────────────
-  // Tres estados: elegido claro, elegido oscuro, o lo que diga el sistema.
-
-  function temaActivo() {
-    const elegido = document.documentElement.getAttribute("data-tema");
-    if (elegido) return elegido;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
-  }
-
-  function pintarInterruptor() {
-    const oscuro = temaActivo() === "oscuro";
-    // El botón ofrece el tema al que se va a cambiar, no el que está puesto.
-    textoTema.textContent = oscuro ? "Claro" : "Oscuro";
-    iconoTema.textContent = oscuro ? "◑" : "◐";
-    interruptor.setAttribute("aria-pressed", String(oscuro));
-    interruptor.setAttribute("aria-label", oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro");
-  }
-
-  interruptor.addEventListener("click", function () {
-    const nuevo = temaActivo() === "oscuro" ? "claro" : "oscuro";
-    document.documentElement.setAttribute("data-tema", nuevo);
-
-    try {
-      localStorage.setItem("tema", nuevo);
-    } catch {
-      // Si no se puede guardar, el cambio vale igual mientras dure la visita.
-    }
-
-    pintarInterruptor();
-  });
-
-  // Si nunca eligió a mano, seguimos los cambios del sistema.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-    if (!document.documentElement.getAttribute("data-tema")) pintarInterruptor();
-  });
-
-  pintarInterruptor();
-
-  // ── Aviso de campo vacío ───────────────────────────────────────────────
-  function mostrarAviso(mensaje) {
-    avisoVacio.textContent = mensaje;
-    avisoVacio.hidden = false;
-  }
-
-  function ocultarAvisoVacio() {
-    avisoVacio.hidden = true;
-  }
-
-  campoTexto.addEventListener("input", ocultarAvisoVacio);
-
-  // ── Estado de carga ────────────────────────────────────────────────────
-  function marcarAnalizando(activo) {
-    analizando = activo;
-    boton.disabled = activo;
-
-    if (activo) {
-      textoBoton.textContent = "Revisando…";
-      boton.insertAdjacentHTML("afterbegin", '<span class="rueda" aria-hidden="true"></span>');
-    } else {
-      textoBoton.textContent = "Revisar el mensaje";
-      const rueda = boton.querySelector(".rueda");
-      if (rueda) rueda.remove();
-    }
-  }
-
-  // ── Captura de pantalla (US-09) ────────────────────────────────────────
-
-  // Lado más largo que le mandamos a la API. Alcanza de sobra para leer la
-  // pantalla de un celular, y evita subir 4 MB desde una conexión de datos.
-  const LADO_MAXIMO = 1600;
-
-  // Por encima de este peso, la imagen se rearma más chica antes de enviarla.
-  const PESO_SIN_TOCAR_KB = 700;
-
-  const TIPOS_ACEPTADOS = ["image/jpeg", "image/png"];
-
-  botonSubir.addEventListener("click", function () {
-    entradaArchivo.click();
-  });
-
-  entradaArchivo.addEventListener("change", async function () {
-    const archivo = entradaArchivo.files && entradaArchivo.files[0];
-    if (!archivo) return;
-
-    if (TIPOS_ACEPTADOS.indexOf(archivo.type) === -1) {
-      mostrarAviso("Esa imagen no la podemos leer. Elegí una foto en JPG o PNG.");
-      entradaArchivo.value = "";
-      return;
-    }
-
-    try {
-      capturaCargada = await prepararImagen(archivo);
-      mostrarVistaPrevia(archivo);
-      ocultarAvisoVacio();
-    } catch {
-      mostrarAviso("No pudimos abrir esa imagen. Probá con otra.");
-      quitarCaptura();
-    }
-  });
-
-  botonQuitar.addEventListener("click", quitarCaptura);
-
-  function quitarCaptura() {
-    capturaCargada = null;
-    entradaArchivo.value = "";
-    vistaPrevia.hidden = true;
-
-    // Soltamos la miniatura para que el navegador libere la memoria.
-    if (urlPrevia) {
-      URL.revokeObjectURL(urlPrevia);
-      urlPrevia = null;
-    }
-
-    imagenPrevia.removeAttribute("src");
-  }
-
-  function mostrarVistaPrevia(archivo) {
-    if (urlPrevia) URL.revokeObjectURL(urlPrevia);
-
-    urlPrevia = URL.createObjectURL(archivo);
-    imagenPrevia.src = urlPrevia;
-
-    datosImagen.textContent = capturaCargada.redimensionada
-      ? "Listo. Achicamos la imagen para que suba más rápido."
-      : "Listo para revisar.";
-
-    vistaPrevia.hidden = false;
-  }
-
-  // Rearma la imagen más chica cuando hace falta. Todo pasa en el navegador:
-  // el archivo original nunca sale del teléfono.
-  async function prepararImagen(archivo) {
-    const pesoKb = archivo.size / 1024;
-    const imagen = await cargarImagen(archivo);
-
-    const ladoMayor = Math.max(imagen.width, imagen.height);
-    const hayQueAchicar = ladoMayor > LADO_MAXIMO || pesoKb > PESO_SIN_TOCAR_KB;
-
-    if (!hayQueAchicar) {
-      return {
-        tipo: archivo.type,
-        datos: await leerComoBase64(archivo),
-        redimensionada: false,
-      };
-    }
-
-    const escala = Math.min(1, LADO_MAXIMO / ladoMayor);
-    const lienzo = document.createElement("canvas");
-    lienzo.width = Math.round(imagen.width * escala);
-    lienzo.height = Math.round(imagen.height * escala);
-
-    const pincel = lienzo.getContext("2d");
-    pincel.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
-
-    // Calidad alta: el texto de la captura tiene que seguir siendo legible.
-    const url = lienzo.toDataURL("image/jpeg", 0.9);
-
-    return {
-      tipo: "image/jpeg",
-      datos: url.slice(url.indexOf(",") + 1),
-      redimensionada: true,
-    };
-  }
-
-  function cargarImagen(archivo) {
-    return new Promise(function (resolver, rechazar) {
-      const url = URL.createObjectURL(archivo);
-      const imagen = new Image();
-
-      imagen.onload = function () {
-        URL.revokeObjectURL(url);
-        resolver(imagen);
-      };
-      imagen.onerror = function () {
-        URL.revokeObjectURL(url);
-        rechazar(new Error("no se pudo abrir la imagen"));
-      };
-
-      imagen.src = url;
-    });
-  }
-
-  function leerComoBase64(archivo) {
-    return new Promise(function (resolver, rechazar) {
-      const lector = new FileReader();
-
-      lector.onload = function () {
-        const url = String(lector.result);
-        resolver(url.slice(url.indexOf(",") + 1));
-      };
-      lector.onerror = function () {
-        rechazar(new Error("no se pudo leer el archivo"));
-      };
-
-      lector.readAsDataURL(archivo);
-    });
-  }
-
-  // ── Envío ──────────────────────────────────────────────────────────────
-  formulario.addEventListener("submit", function (evento) {
-    evento.preventDefault();
-    if (analizando) return;
-
-    const texto = campoTexto.value.trim();
-
-    // Alcanza con una de las dos cosas: el texto o la captura.
-    if (texto === "" && !capturaCargada) {
-      mostrarAviso("Pegá primero el mensaje o subí una captura.");
-      campoTexto.focus();
-      return;
-    }
-
-    ocultarAvisoVacio();
-
-    const datos = {
-      remitente: campoRemite.value.trim() || undefined,
-      canal: campoCanal.value || undefined,
-    };
-
-    if (texto !== "") datos.texto = texto;
-
-    if (capturaCargada) {
-      datos.imagen = { tipo: capturaCargada.tipo, datos: capturaCargada.datos };
-    }
-
-    analizar(datos);
-  });
-
-  async function analizar(datos) {
-    marcarAnalizando(true);
-    mostrarCargando();
-
-    try {
-      const respuesta = await fetch("/api/analizar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datos),
-      });
-
-      let cuerpo = null;
-      try {
-        cuerpo = await respuesta.json();
-      } catch {
-        // La respuesta no era JSON. Se trata como un fallo genérico.
-      }
-
-      if (!respuesta.ok || !cuerpo || cuerpo.error) {
-        mostrarError(cuerpo && cuerpo.error ? cuerpo.error : null, datos);
-        return;
-      }
-
-      mostrarResultado(cuerpo);
-    } catch {
-      // Falló la conexión: ni siquiera llegamos al servidor.
-      mostrarError({
-        mensaje: "No pudimos conectarnos. Fijate si tenés internet y probá de nuevo.",
-        reintentable: true,
-      }, datos);
-    } finally {
-      marcarAnalizando(false);
-    }
-  }
-
-  // ── Pintado del resultado ──────────────────────────────────────────────
-  // Todo se arma con textContent, nunca con innerHTML: el texto viene de afuera
-  // y no queremos que nada de lo que traiga se interprete como parte de la página.
-  function limpiarResultado() {
-    cajaResultado.textContent = "";
-    cajaResultado.hidden = false;
-  }
-
-  function crear(etiqueta, clase, texto) {
-    const nodo = document.createElement(etiqueta);
-    if (clase) nodo.className = clase;
-    if (texto != null) nodo.textContent = texto;
-    return nodo;
-  }
-
-  function mostrarCargando() {
-    limpiarResultado();
-    const panel = crear("div", "bloque panel");
-    panel.appendChild(crear("p", null, "Estamos revisando el mensaje. Esperá unos segundos."));
-    cajaResultado.appendChild(panel);
-  }
-
-  const NIVEL_CORTO = {
-    rojo: "Riesgo alto",
-    amarillo: "Riesgo medio",
-    verde: "Sin señales",
-    indeterminado: "Sin datos",
-  };
-
-  function mostrarResultado(dato) {
-    limpiarResultado();
-
-    const tarjeta = crear("div", "bloque");
-    tarjeta.setAttribute("data-nivel", dato.nivel);
-
-    // La franja de color, con el nivel escrito además del color.
-    const franja = crear("div", "franja");
-    franja.appendChild(crear("span", "nivel-corto", NIVEL_CORTO[dato.nivel] ?? "Resultado"));
-    franja.appendChild(crear("span", "etiqueta", dato.etiqueta));
-    tarjeta.appendChild(franja);
-
-    const cuerpo = crear("div", "cuerpo-resultado");
-
-    if (dato.resumen) {
-      cuerpo.appendChild(crear("p", "resumen", dato.resumen));
-    }
-
-    if (dato.senales && dato.senales.length > 0) {
-      cuerpo.appendChild(crear("h3", "titulo-bloque", "En qué nos fijamos"));
-      const lista = crear("ul", "senales");
-
-      dato.senales.forEach(function (senal) {
-        const punto = document.createElement("li");
-        punto.appendChild(crear("strong", null, senal.titulo));
-        if (senal.detalle) punto.appendChild(crear("span", null, senal.detalle));
-        lista.appendChild(punto);
-      });
-
-      cuerpo.appendChild(lista);
-    }
-
-    if (dato.recomendacion) {
-      const caja = crear("div", "recomendacion");
-      caja.appendChild(crear("strong", null, "Qué te conviene hacer"));
-      caja.appendChild(crear("span", null, dato.recomendacion));
-      cuerpo.appendChild(caja);
-    }
-
-    if (dato.advertencias && dato.advertencias.length > 0) {
-      const lista = crear("ul", "avisos");
-      dato.advertencias.forEach(function (aviso) {
-        lista.appendChild(crear("li", null, aviso));
-      });
-      cuerpo.appendChild(lista);
-    }
-
-    // Esta línea va siempre, sea cual sea el resultado.
-    cuerpo.appendChild(crear("p", "limite", dato.limite));
-
-    tarjeta.appendChild(cuerpo);
-    cajaResultado.appendChild(tarjeta);
-    cajaResultado.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-
-  function mostrarError(error, datosParaReintentar) {
-    limpiarResultado();
-
-    const panel = crear("div", "bloque panel-error");
-    const mensaje = (error && error.mensaje) ||
-      "No pudimos revisar el mensaje ahora. Probá de nuevo en un momento.";
-
-    panel.appendChild(crear("p", null, mensaje));
-
-    // Solo ofrecemos reintentar cuando tiene sentido hacerlo.
-    if (!error || error.reintentable !== false) {
-      const reintentar = crear("button", "boton-secundario", "Probar de nuevo");
-      reintentar.type = "button";
-      reintentar.addEventListener("click", function () {
-        if (!analizando) analizar(datosParaReintentar);
-      });
-      panel.appendChild(reintentar);
-    }
-
-    cajaResultado.appendChild(panel);
-  }
-
-  // ── Ejemplos (US-04) ───────────────────────────────────────────────────
-  // Cargan el texto en el campo; la persona puede editarlo antes de analizar.
-  document.querySelectorAll("[data-ejemplo]").forEach(function (boton) {
-    boton.addEventListener("click", function () {
-      const ejemplo = EJEMPLOS[boton.getAttribute("data-ejemplo")];
-      if (!ejemplo) return;
-
-      campoTexto.value = ejemplo.texto;
-      campoRemite.value = ejemplo.remitente;
-      campoCanal.value = ejemplo.canal;
-
-      // Los ejemplos son de texto: si había una captura cargada, sobra.
-      quitarCaptura();
-      ocultarAvisoVacio();
-      campoTexto.focus();
-      campoTexto.setSelectionRange(0, 0);
-      campoTexto.scrollTop = 0;
-    });
-  });
-})();
-</script>
-</body>
+    <!-- ================= SERVICES ================= -->
+    <section id="servicios" class="services">
+      <div class="services__inner">
+        <div class="reveal" data-direction="up">
+          <h2>servicios a un solo <span class="is-mint">click</span></h2>
+          <p>φVIEWER ofrece al usuario seguridad en linea mediante</p>
+        </div>
+
+        <div class="services__grid">
+          <div class="reveal service-card" data-direction="up" data-delay="0">
+            <h3>revisa el URL</h3>
+            <div class="service-card__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 15 15 9" />
+                <path d="M10.5 6.5 12 5a4 4 0 0 1 5.7 5.7l-1.5 1.5" />
+                <path d="M13.5 17.5 12 19a4 4 0 0 1-5.7-5.7l1.5-1.5" />
+              </svg>
+            </div>
+            <p>revisa enlaces redirigidos de páginas web para prevenir robo de datos</p>
+          </div>
+
+          <div class="reveal service-card" data-direction="up" data-delay="120">
+            <h3>escanea el enlace</h3>
+            <div class="service-card__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M20 8V6a2 2 0 0 0-2-2h-2M20 16v2a2 2 0 0 1-2 2h-2" />
+                <path d="M4 12h16" />
+              </svg>
+            </div>
+            <p>
+              toma una captura con tu dispositivo móvil al mensaje sospechoso y envíalo a
+              φviewer para análisis
+            </p>
+          </div>
+
+          <div class="reveal service-card" data-direction="up" data-delay="240">
+            <h3>recomendaciones seguras</h3>
+            <div class="service-card__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <p>recomendaciones de enlaces seguros y verídicos en sustitución de los scam</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CONTACT ================= -->
+    <section id="contacto" class="contact">
+      <div class="contact__grid">
+        <div class="reveal contact__info" data-direction="left">
+          <div>
+            <h2>Hablemos</h2>
+            <p>Para contactar con nosotros rellena el formulario, por favor.</p>
+          </div>
+
+          <ul class="contact__list">
+            <li>
+              <span class="icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3.5 5.5c0-1.1.9-2 2-2H8l2 4.5-2 1.5a11 11 0 0 0 5 5l1.5-2 4.5 2v2.5c0 1.1-.9 2-2 2A16.5 16.5 0 0 1 3.5 5.5Z" />
+                </svg>
+              </span>
+              <span class="label">+51 800 **** ****</span>
+            </li>
+            <li>
+              <span class="icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                  <path d="m4 7 8 6 8-6" />
+                </svg>
+              </span>
+              <span class="label">phiviewer@gmail.com</span>
+            </li>
+            <li>
+              <span class="icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
+              </span>
+              <span class="label">lima, perú</span>
+            </li>
+          </ul>
+        </div>
+
+        <form class="reveal contact__form" data-direction="right" data-delay="100" data-form-contacto>
+          <div class="contact__form-row">
+            <label>
+              <span>Nombre</span>
+              <input type="text" name="firstName" />
+            </label>
+            <label>
+              <span>Apellido</span>
+              <input type="text" name="lastName" />
+            </label>
+          </div>
+
+          <label>
+            <span>Correo</span>
+            <input type="email" name="email" />
+          </label>
+
+          <label>
+            <span>Mensaje</span>
+            <textarea name="message" rows="5"></textarea>
+          </label>
+
+          <button type="submit" class="contact__submit">enviar mensaje al equipo</button>
+          <p class="contact__form-note">
+            Al enviar se abre tu programa de correo con el mensaje ya escrito. Nada de lo que
+            pongas acá se guarda en este sitio.
+          </p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="reveal footer-cta" data-direction="up">
+          <h2>Empezá ahora, es gratis</h2>
+          <p>Registrate ahora y accede a phiviewer</p>
+          <!-- TODO: válido recién al integrar con coder_house -->
+          <a href="detector.html">accede a phiviewer ahora</a>
+        </div>
+
+        <div class="site-footer__grid">
+          <div class="site-footer__brand"><span class="is-mint">Φ</span>VIEWER</div>
+
+          <div class="site-footer__col">
+            <h3>SERVICES</h3>
+            <ul>
+              <li><a href="#top">acerca de</a></li>
+              <li><a href="#top">nuestros servicios</a></li>
+              <li><a href="#top">contáctanos</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h3>AYUDA</h3>
+            <ul>
+              <li><a href="#top">Política de privacidad</a></li>
+              
+              
+              
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h3>PAGOS</h3>
+            <div class="site-footer__payment">
+              <img src="assets/visa.svg" alt="Visa" />
+              <img src="assets/paypal.svg" alt="PayPal" />
+              <img src="assets/applepay.svg" alt="Apple Pay" />
+            </div>
+          </div>
+        </div>
+
+        <p class="site-footer__copyright">©2026 PHIVIEWER copyright</p>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // ---- Navbar: scroll shadow + mobile menu ----
+        var navbar = document.querySelector('[data-navbar]');
+        var navToggle = document.querySelector('[data-nav-toggle]');
+        var navLinks = document.querySelectorAll('[data-nav-link]');
+
+        function onScroll() {
+          if (window.scrollY > 20) {
+            navbar.classList.add('is-scrolled');
+          } else {
+            navbar.classList.remove('is-scrolled');
+          }
+        }
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        function toggleMenu() {
+          var open = navbar.classList.toggle('is-open');
+          navToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        }
+        navToggle.addEventListener('click', toggleMenu);
+        navLinks.forEach(function (link) {
+          link.addEventListener('click', function () {
+            navbar.classList.remove('is-open');
+          });
+        });
+
+        // ---- Reveal on scroll (portado de Reveal.jsx) ----
+        var revealEls = document.querySelectorAll('.reveal');
+        if ('IntersectionObserver' in window) {
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  var delay = entry.target.getAttribute('data-delay');
+                  if (delay) {
+                    entry.target.style.setProperty('--reveal-delay', delay + 'ms');
+                  }
+                  entry.target.classList.add('is-visible');
+                  observer.unobserve(entry.target);
+                }
+              });
+            },
+            { threshold: 0.15, rootMargin: '0px 0px -80px 0px' }
+          );
+          revealEls.forEach(function (el) {
+            observer.observe(el);
+          });
+        } else {
+          revealEls.forEach(function (el) {
+            el.classList.add('is-visible');
+          });
+        }
+
+        // ---- Formulario de contacto ----
+        // Abre el programa de correo con el mensaje ya escrito. El sitio no
+        // recibe ni guarda nada: no hay servidor de correo ni base de datos
+        // detrás, y este proyecto no persiste datos personales.
+        var CORREO_EQUIPO = 'phiviewer@gmail.com';
+        var formulario = document.querySelector('[data-form-contacto]');
+
+        if (formulario) {
+          formulario.addEventListener('submit', function (evento) {
+            evento.preventDefault();
+
+            var datos = new FormData(formulario);
+            var nombre = [datos.get('firstName'), datos.get('lastName')]
+              .filter(Boolean)
+              .join(' ')
+              .trim();
+            var correo = (datos.get('email') || '').trim();
+            var mensaje = (datos.get('message') || '').trim();
+
+            var nota = formulario.querySelector('.contact__form-note');
+
+            if (!mensaje) {
+              if (nota) nota.textContent = 'Escribí primero tu mensaje.';
+              formulario.querySelector('textarea').focus();
+              return;
+            }
+
+            var asunto = nombre ? 'Consulta de ' + nombre : 'Consulta desde el sitio';
+            var cuerpo =
+              mensaje +
+              '\n\n—\n' +
+              (nombre ? 'Nombre: ' + nombre + '\n' : '') +
+              (correo ? 'Correo: ' + correo + '\n' : '');
+
+            window.location.href =
+              'mailto:' + CORREO_EQUIPO +
+              '?subject=' + encodeURIComponent(asunto) +
+              '&body=' + encodeURIComponent(cuerpo);
+
+            if (nota) nota.textContent = 'Abrimos tu programa de correo con el mensaje listo para enviar.';
+          });
+        }
+      })();
+    </script>
+  </body>
 </html>

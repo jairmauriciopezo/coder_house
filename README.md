@@ -1,4 +1,4 @@
-# Detector de mensajes fraudulentos
+# φVIEWER — Detector de mensajes fraudulentos
 
 Pegá el texto de un mensaje sospechoso (WhatsApp o SMS) o subí una captura de pantalla,
 y obtené un veredicto de riesgo con las señales concretas que delatan el fraude y una
@@ -9,11 +9,23 @@ curada de canales oficiales. **No verifica la identidad real de quien lo envió.
 
 Proyecto del desafío final de CoderCup T1.
 
+## Páginas
+
+| Dirección | Qué es |
+|---|---|
+| `/` | Landing: qué hace el producto y por qué |
+| `/detector.html` | La herramienta: pegás el mensaje y te da el veredicto |
+
+Las dos comparten sistema visual: Cal Sans en los títulos, Inter en el resto, esquinas
+redondeadas y los colores de marca.
+
 ## Estructura
 
 ```
 /
-├─ index.html              pantalla única (markup + estilos + lógica de UI)
+├─ index.html              landing de φVIEWER
+├─ detector.html           la herramienta (markup + estilos + lógica de UI)
+├─ assets/                 imágenes del landing
 ├─ api/
 │  ├─ analizar.js          función serverless: recibe texto o imagen, llama a la API
 │  └─ _prompt-sistema.js   prompt de sistema del detector (no es una ruta)
