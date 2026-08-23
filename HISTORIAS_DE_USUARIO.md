@@ -226,6 +226,32 @@ sobre la estética. El nivel siempre va acompañado de la palabra escrita, nunca
 
 ---
 
+## Estilo visual
+
+**Brutalismo:** bordes gruesos, sombras duras sin difuminar, cero esquinas redondeadas,
+bloques de color plano. Los botones se hunden al apretarlos en vez de cambiar de tono.
+
+**Tipografía suiza:** jerarquía marcada, alineación a la izquierda, interlineado corto en
+los títulos y rótulos en mayúscula con espaciado amplio.
+
+| Uso | Tipografía |
+|---|---|
+| Títulos y el nivel de riesgo | Cal Sans |
+| Todo el resto | Inter |
+
+Las dos se cargan desde Google Fonts, con una pila de reemplazo por si no llegan. Cal Sans
+viene en un solo peso (400): el énfasis se consigue con el tamaño, no con la negrita.
+
+**Modo oscuro:** hay un selector en la cabecera. Arranca según la preferencia del sistema
+y, si la persona elige a mano, esa elección se recuerda para la próxima visita.
+
+**El estilo no puede comerse la claridad.** El público puede ser gente mayor y asustada.
+Todo texto mantiene un contraste mínimo de 4,5 a 1 en ambos modos, ninguna zona para tocar
+baja de 44 px, y el campo de texto y el botón se ven al abrir la página en un celular
+chico, sin desplazar.
+
+---
+
 ## Señales de fraude a evaluar
 
 Base para el prompt de sistema. El nivel de riesgo depende de **cuántas señales concurren**,
