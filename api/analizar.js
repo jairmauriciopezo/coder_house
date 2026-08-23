@@ -69,18 +69,30 @@
 import { readFileSync } from "node:fs";
 import { construirPromptSistema } from "./_prompt-sistema.js";
 
-// Modelos a usar, en orden. El primero es el que manda; los demás son respaldo
-// para cuando ese está saturado, cosa que pasa seguido: la API devuelve 503 en
-// picos de demanda, y rara vez los tres a la vez.
+// Modelos a usar, en orden: el primero manda y el resto son respaldo.
 //
-// Medidos el 21/08/2026: responden entre 1,6 y 4 segundos. Flash y no Pro porque
-// US-01 pide el resultado en menos de 8 segundos. Si la precisión no alcanza el
-// umbral de US-08, probar "gemini-3.1-pro-preview" como principal.
+// Medidos el 22/08/2026 contra Groq: gpt-oss-120b responde en ~2 s y qwen3.6 en
+// ~0,5 s con el razonamiento apagado. Los dos cumplen de sobra los 8 segundos de US-01.
 //
-// No usar los alias "-latest": cambian solos y arruinan la medición de US-08.
-const MODELOS = ["gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite"];
+// OJO con las capturas: de todos los modelos que ofrece Groq, el ÚNICO que lee
+// imágenes es qwen3.6-27b. Por eso el análisis de texto y el de imagen usan
+// cadenas distintas. Si algún día se saca ese modelo, US-09 deja de funcionar.
+//
+// Cada modelo trae su propio ajuste de razonamiento: no aceptan los mismos valores.
+// gpt-oss admite low, medium o high; qwen admite none o default. Pedimos el mínimo
+// en los dos casos, porque acá razonar de más solo agrega espera.
+const QWEN = { id: "qwen/qwen3.6-27b", razonamiento: "none" };
 
-const URL_API = "https://generativelanguage.googleapis.com/v1beta/models";
+const MODELOS_TEXTO = [{ id: "openai/gpt-oss-120b", razonamiento: "low" }, QWEN];
+const MODELOS_IMAGEN = [QWEN];
+
+const URL_API = "https://api.groq.com/openai/v1/chat/completions";
+
+// Tope de tokens de la respuesta. Ojo: el proveedor descuenta este número por
+// adelantado del límite por minuto, aunque después la respuesta salga más corta.
+// Medidas, las respuestas rondan los 400 tokens, así que 1200 deja margen de
+// sobra sin desperdiciar cupo.
+const MAXIMO_TOKENS_RESPUESTA = 1200;
 
 // Cuánto esperamos a la API en cada intento. Medido, el modelo responde entre 2 y 5
 // segundos; a los 10 damos el intento por perdido y probamos con el siguiente modelo.
@@ -96,7 +108,7 @@ const PRESUPUESTO_TOTAL_MS = 25000;
 const MINIMO_PARA_INTENTAR_MS = 3000;
 
 // Errores transitorios de la API: vale la pena reintentar.
-// 429 = demasiadas peticiones, 500/502/503/504 = problemas del lado de Google.
+// 429 = demasiadas peticiones, 500/502/503/504 = problemas del lado del proveedor.
 const ESTADOS_TRANSITORIOS = [429, 500, 502, 503, 504];
 
 // Máximo de caracteres del mensaje. Por encima de esto es casi seguro que no es
@@ -129,37 +141,48 @@ const ETIQUETAS = {
 
 // Forma exacta que tiene que tener la respuesta del modelo.
 // La API la usa para garantizar JSON válido con estos campos.
+// En modo estricto hay que declarar todos los campos en "required" y cerrar el
+// objeto con additionalProperties en false.
 const ESQUEMA_RESPUESTA = {
-  type: "object",
-  properties: {
-    nivel: { type: "string", enum: NIVELES_VALIDOS },
-    etiqueta: { type: "string" },
-    resumen: { type: "string" },
-    senales: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          titulo: { type: "string" },
-          detalle: { type: "string" },
+  name: "veredicto",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      nivel: { type: "string", enum: NIVELES_VALIDOS },
+      etiqueta: { type: "string" },
+      resumen: { type: "string" },
+      senales: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            titulo: { type: "string" },
+            detalle: { type: "string" },
+          },
+          required: ["titulo", "detalle"],
         },
-        required: ["titulo", "detalle"],
       },
-    },
-    recomendacion: { type: "string" },
-    entidad: {
-      type: "object",
-      nullable: true,
-      properties: {
-        nombre: { type: "string" },
-        estaEnLista: { type: "boolean" },
-        enlaceCoincide: { type: "boolean", nullable: true },
+      recomendacion: { type: "string" },
+      entidad: {
+        type: ["object", "null"],
+        additionalProperties: false,
+        properties: {
+          nombre: { type: "string" },
+          estaEnLista: { type: "boolean" },
+          enlaceCoincide: { type: ["boolean", "null"] },
+        },
+        required: ["nombre", "estaEnLista", "enlaceCoincide"],
       },
-      required: ["nombre", "estaEnLista"],
+      advertencias: { type: "array", items: { type: "string" } },
     },
-    advertencias: { type: "array", items: { type: "string" } },
+    required: [
+      "nivel", "etiqueta", "resumen", "senales",
+      "recomendacion", "entidad", "advertencias",
+    ],
   },
-  required: ["nivel", "etiqueta", "resumen", "senales", "recomendacion", "advertencias"],
 };
 
 export default async function handler(peticion, respuesta) {
@@ -171,10 +194,10 @@ export default async function handler(peticion, respuesta) {
     });
   }
 
-  const clave = process.env.GEMINI_API_KEY;
+  const clave = leerClave();
   if (!clave) {
     // Falla de configuración del servidor, no culpa de quien usa la página.
-    console.error("Falta la variable de entorno GEMINI_API_KEY.");
+    console.error("Falta la variable de entorno GROQ_API_KEY.");
     return responderError(respuesta, 500, {
       codigo: "SIN_CONFIGURAR",
       mensaje: "El servicio no está disponible en este momento. Probá más tarde.",
@@ -231,30 +254,52 @@ export default async function handler(peticion, respuesta) {
   }
 }
 
+// La clave vive en GROQ_API_KEY. Se acepta GEMINI_API_KEY por compatibilidad con
+// los entornos que quedaron del proveedor anterior; conviene renombrarla.
+function leerClave() {
+  if (process.env.GROQ_API_KEY) return process.env.GROQ_API_KEY;
+
+  if (process.env.GEMINI_API_KEY) {
+    console.warn("Usando GEMINI_API_KEY. Renombrala a GROQ_API_KEY: el proveedor ahora es Groq.");
+    return process.env.GEMINI_API_KEY;
+  }
+
+  return null;
+}
+
 // ─── Análisis ────────────────────────────────────────────────────────────────
 
 async function analizar(cuerpo, clave) {
   const entidades = cargarEntidades();
   const promptSistema = construirPromptSistema(entidades);
 
-  const partes = [{ text: construirMensajeUsuario(cuerpo) }];
+  const texto = construirMensajeUsuario(cuerpo);
 
-  if (cuerpo.imagen) {
-    partes.push({
-      inlineData: {
-        mimeType: cuerpo.imagen.tipo,
-        data: cuerpo.imagen.datos,
-      },
-    });
-  }
+  // Sin imagen alcanza con una cadena de texto. Con imagen hay que armar el
+  // contenido por partes, y solo sirven los modelos que ven.
+  const contenido = cuerpo.imagen
+    ? [
+        { type: "text", text: texto },
+        {
+          type: "image_url",
+          image_url: { url: `data:${cuerpo.imagen.tipo};base64,${cuerpo.imagen.datos}` },
+        },
+      ]
+    : texto;
+
+  const modelos = cuerpo.imagen ? MODELOS_IMAGEN : MODELOS_TEXTO;
 
   const comienzo = Date.now();
   let ultimoFallo;
 
-  for (const modelo of MODELOS) {
-    // Una pausa corta antes de cada reintento: si el pico de demanda es breve,
-    // alcanza para que el siguiente intento encuentre lugar.
-    if (ultimoFallo) await esperar(400);
+  for (const modelo of modelos) {
+    if (ultimoFallo) {
+      // Si la API dijo cuánto esperar, se respeta, siempre que entre en el
+      // presupuesto. Si no, una pausa corta alcanza para un pico breve.
+      const sugerida = ultimoFallo.esperarMs ?? 400;
+      const disponible = PRESUPUESTO_TOTAL_MS - (Date.now() - comienzo) - MINIMO_PARA_INTENTAR_MS;
+      await esperar(Math.max(0, Math.min(sugerida, disponible)));
+    }
 
     const restante = PRESUPUESTO_TOTAL_MS - (Date.now() - comienzo);
     if (restante < MINIMO_PARA_INTENTAR_MS) break;
@@ -263,11 +308,11 @@ async function analizar(cuerpo, clave) {
       const crudo = await llamarModelo({
         clave,
         promptSistema,
-        partes,
+        contenido,
         modelo,
         limiteMs: Math.min(TIEMPO_LIMITE_MS, restante),
       });
-      return normalizarResultado(crudo, modelo);
+      return normalizarResultado(crudo, modelo.id);
     } catch (fallo) {
       // Reintentar solo tiene sentido con fallos pasajeros: saturación de la API o
       // un intento que tardó demasiado. Si la clave es inválida o el modelo no
@@ -275,7 +320,7 @@ async function analizar(cuerpo, clave) {
       const vale = fallo.transitorio || fallo.name === "AbortError";
       if (!vale) throw fallo;
 
-      console.warn(`Intento con ${modelo} falló, se prueba el siguiente:`, fallo.message);
+      console.warn(`Intento con ${modelo.id} falló, se prueba el siguiente:`, fallo.message);
       ultimoFallo = fallo;
     }
   }
@@ -317,27 +362,30 @@ function construirMensajeUsuario(cuerpo) {
   return lineas.join("\n");
 }
 
-async function llamarModelo({ clave, promptSistema, partes, modelo, limiteMs }) {
+async function llamarModelo({ clave, promptSistema, contenido, modelo, limiteMs }) {
   const cortador = new AbortController();
   const temporizador = setTimeout(() => cortador.abort(), limiteMs);
 
   try {
-    const respuestaApi = await fetch(`${URL_API}/${modelo}:generateContent`, {
+    const respuestaApi = await fetch(URL_API, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         // La clave va en la cabecera, nunca en la dirección de la petición.
-        "x-goog-api-key": clave,
+        Authorization: `Bearer ${clave}`,
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: promptSistema }] },
-        contents: [{ role: "user", parts: partes }],
-        generationConfig: {
-          // Sin creatividad: ante el mismo mensaje queremos el mismo veredicto (US-04).
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseSchema: ESQUEMA_RESPUESTA,
-        },
+        model: modelo.id,
+        // Sin creatividad: ante el mismo mensaje queremos el mismo veredicto (US-04).
+        temperature: 0,
+        max_completion_tokens: MAXIMO_TOKENS_RESPUESTA,
+        // Apagamos el razonamiento largo: acá no aporta y multiplica la espera.
+        reasoning_effort: modelo.razonamiento,
+        messages: [
+          { role: "system", content: promptSistema },
+          { role: "user", content: contenido },
+        ],
+        response_format: { type: "json_schema", json_schema: ESQUEMA_RESPUESTA },
       }),
       signal: cortador.signal,
     });
@@ -348,11 +396,18 @@ async function llamarModelo({ clave, promptSistema, partes, modelo, limiteMs }) 
         `La API respondió ${respuestaApi.status}: ${detalle.slice(0, 500)}`
       );
       fallo.transitorio = ESTADOS_TRANSITORIOS.includes(respuestaApi.status);
+
+      // Cuando se pasa el cupo por minuto, la API dice cuánto hay que esperar.
+      // Conviene hacerle caso en vez de insistir a ciegas.
+      if (respuestaApi.status === 429) {
+        fallo.esperarMs = leerEsperaSugerida(respuestaApi, detalle);
+      }
+
       throw fallo;
     }
 
     const datos = await respuestaApi.json();
-    const texto = datos?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const texto = datos?.choices?.[0]?.message?.content;
 
     if (typeof texto !== "string" || texto.trim() === "") {
       throw new Error("La API no devolvió contenido.");
@@ -362,6 +417,18 @@ async function llamarModelo({ clave, promptSistema, partes, modelo, limiteMs }) 
   } finally {
     clearTimeout(temporizador);
   }
+}
+
+// Cuánto pide esperar la API tras un 429. Primero la cabecera estándar; si no está,
+// se rescata del texto del error ("Please try again in 4.455s").
+function leerEsperaSugerida(respuestaApi, detalle) {
+  const cabecera = Number(respuestaApi.headers.get("retry-after"));
+  if (Number.isFinite(cabecera) && cabecera > 0) return Math.ceil(cabecera * 1000);
+
+  const enTexto = detalle.match(/try again in ([\d.]+)s/i);
+  if (enTexto) return Math.ceil(Number(enTexto[1]) * 1000);
+
+  return null;
 }
 
 // Parseo defensivo: aunque pedimos JSON estricto, no confiamos en que siempre llegue limpio.

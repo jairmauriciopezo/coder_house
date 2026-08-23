@@ -57,6 +57,13 @@ Estos casos son legítimos y frecuentes. Marcarlos como estafa es el peor error 
   o de turno, sin enlace ni pedido de datos, son normales.
 - **Mencionar dinero no es una señal por sí solo.** Un monto en un aviso legítimo de
   transacción es esperable.
+- **La app avisándote de un movimiento no es lo mismo que un desconocido pidiéndote plata.**
+  Si el mensaje viene de la propia aplicación, te informa de una transacción que ya figura
+  en tu cuenta y te dice que la revises DENTRO de la app —sin enlace, sin pedirte datos y
+  sin darte un número o cuenta a donde mandar el dinero—, es una notificación normal.
+  La señal 4 aplica cuando alguien te escribe para que le devuelvas plata POR FUERA de la
+  app: a otro número, a una cuenta que te pasa, o apurándote para que lo hagas ya.
+  La pregunta que decide: ¿te manda a operar dentro de tu app, o te saca a otro lado?
 
 La pregunta que ordena todo esto: **¿el mensaje te pide que hagas algo riesgoso**
 —entregar datos, entrar a un enlace, mover plata, salir del canal— **o solo te informa?**
@@ -106,12 +113,21 @@ Por lo tanto:
 - El resto de las señales se sigue evaluando normalmente.`;
   }
 
+  // Del archivo solo viaja lo que el modelo necesita para decidir. Los campos de
+  // documentación y los teléfonos quedan afuera: inflan la consulta, y el límite
+  // de tokens por minuto del plan gratuito es chico.
+  const resumida = lista.map((entidad) => ({
+    nombre: entidad.nombre,
+    alias: entidad.alias,
+    dominios: entidad.dominios,
+  }));
+
   return `## Canales oficiales
 
 Esta es la lista verificada de entidades y sus canales oficiales. Es la ÚNICA fuente
 válida sobre qué dominio pertenece a qué entidad:
 
-${JSON.stringify(lista, null, 2)}
+${JSON.stringify(resumida)}
 
 Cómo usarla:
 - Si el mensaje menciona una entidad de esta lista y trae un enlace que NO está dentro de sus

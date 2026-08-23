@@ -29,8 +29,16 @@ Proyecto del desafío final de CoderCup T1.
 ## Stack
 
 HTML, CSS y JavaScript puro, sin build step ni dependencias de UI. Una única función
-serverless en `/api/analizar` (Vercel Functions, Node.js). Modelo: API de Gemini,
+serverless en `/api/analizar` (Vercel Functions, Node.js). Modelos: API de Groq,
 llamada por REST con `fetch`, sin SDK. Hosting: Vercel.
+
+| Uso | Modelo | Medido |
+|---|---|---|
+| Texto | `openai/gpt-oss-120b`, con `qwen/qwen3.6-27b` de respaldo | ~1,2 s |
+| Capturas | `qwen/qwen3.6-27b` | ~1,4 s |
+
+**Cuidado al cambiar de modelo:** de todo el catálogo de Groq, `qwen/qwen3.6-27b` es el
+único que lee imágenes. Si se lo saca de `MODELOS_IMAGEN`, US-09 deja de funcionar.
 
 El proyecto no tiene ninguna dependencia instalada.
 
@@ -40,12 +48,19 @@ La clave de la API vive únicamente en una variable de entorno, leída del lado 
 servidor. Nunca en un archivo versionado.
 
 ```bash
-GEMINI_API_KEY=...
+GROQ_API_KEY=...
 ```
 
-Se saca de [Google AI Studio](https://aistudio.google.com/apikey). En local, copiá
+Se saca de la [consola de Groq](https://console.groq.com/keys). En local, copiá
 `.env.example` a `.env` y completá el valor. En Vercel, cargala como variable de entorno
 del proyecto.
+
+`.env` está en `.gitignore` y nunca se sube. `.env.example` sí se versiona: va vacío,
+solo con el nombre de la variable.
+
+**Límite del plan gratuito:** 8000 tokens por minuto y por modelo. Alcanza de sobra para
+usar la página, pero una tanda de consultas seguidas lo agota; por eso `scripts/medir.js`
+hace una pausa entre casos.
 
 ## Desarrollo local
 
@@ -67,10 +82,12 @@ Opciones:
 - `--repeticiones 3` corre cada caso varias veces y marca los que cambian de veredicto
   entre corridas. Sirve para encontrar casos inestables antes de una demostración.
 - `--caso <id>` mide un solo caso.
+- `--pausa <segundos>` cambia la espera entre casos. Por defecto son 9, para no agotar
+  el cupo por minuto del plan gratuito.
 
 ### Última medición
 
-18 casos (9 fraude, 9 legítimos), 22 de agosto de 2026:
+18 casos (9 fraude, 9 legítimos), 22 de agosto de 2026, con Groq:
 
 | | |
 |---|---|
@@ -79,10 +96,11 @@ Opciones:
 | Falsos negativos | **0** |
 | Umbral de US-08 | **alcanzado** |
 
-**Desvío conocido:** `edge-us06-solo-enlace-sospechoso` (un enlace acortado sin nada de
-texto) está etiquetado como amarillo y el detector devuelve rojo. Es un mensaje
-fraudulento, así que el detector erra hacia la cautela: no es un falso positivo. Se dejó
-así a propósito.
+**Desvío conocido:** `pe-yape-notif-transaccion` (aviso legítimo de Yape sobre un yapeo
+recibido por error) está etiquetado como verde y el detector devuelve amarillo. Se parece
+mucho al fraude del "te transferí por error, devolveme", con la diferencia de que este
+manda a operar dentro de la app. No es un falso positivo —no lo marca en rojo— pero es el
+caso más difícil del set y conviene mirarlo si se cambia de modelo.
 
 **Nota sobre el caso de solo emojis:** lo resuelve la validación de entrada, que responde
 que el mensaje es muy corto para analizarlo sin gastar una llamada a la API. Cuenta como

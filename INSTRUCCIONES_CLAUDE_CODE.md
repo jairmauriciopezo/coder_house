@@ -9,7 +9,8 @@ Este archivo es el brief de trabajo. Va en la raíz del repo junto a
 
 1. Crear el repo vacío en GitHub y clonarlo localmente.
 2. Copiar `HISTORIAS_DE_USUARIO.md` y este archivo a la raíz del repo.
-3. Tener a mano la API key de Gemini (nunca se escribe en un archivo del repo).
+3. Tener a mano la API key de Groq (nunca se escribe en un archivo del repo,
+   ni siquiera en `.env.example`, ni se pega en un chat).
 4. Autenticar git localmente (`gh auth login` o llave SSH). Claude Code no puede
    configurar credenciales por vos.
 
@@ -32,10 +33,10 @@ Este archivo es el brief de trabajo. Va en la raíz del repo junto a
   sin Tailwind, sin dependencias de UI.
 - **Backend:** una única función serverless en `/api/analizar` (formato Vercel Functions,
   Node.js).
-- **Modelo:** API de Gemini (Google AI Studio), llamada por REST con `fetch`, sin SDK ni
-  dependencias. Empezar con `gemini-2.5-flash`; si la precisión no alcanza el umbral de
-  US-08, cambiar a `gemini-2.5-pro`. El nombre del modelo va en una sola constante,
-  fácil de cambiar.
+- **Modelos:** API de Groq, llamada por REST con `fetch`, sin SDK ni dependencias.
+  Texto: `openai/gpt-oss-120b`. Capturas: `qwen/qwen3.6-27b`, que es el único modelo del
+  catálogo que lee imágenes. Los nombres van en dos constantes al principio de
+  `api/analizar.js`, fáciles de cambiar.
 - **Hosting:** Vercel, plan gratuito.
 - **Persistencia (solo si se llega a US-07):** Vercel KV. No agregar una base relacional.
 
@@ -92,7 +93,8 @@ No arranques la fase siguiente sin confirmación.
 
 ### Fase 4 — Entrada por imagen
 - Botón de subida, vista previa, redimensionado en el navegador antes de enviar.
-- La imagen se manda a la API como `inlineData` en base64. **No uses librerías de OCR.**
+- La imagen se manda a la API como `image_url` con un `data:` en base64.
+  **No uses librerías de OCR.**
 - La imagen no se persiste en ningún lado.
 - Cubre US-09.
 
@@ -110,7 +112,7 @@ No arranques la fase siguiente sin confirmación.
 ## Reglas que no se negocian
 
 **Seguridad de la API key.** La key vive únicamente en una variable de entorno
-(`GEMINI_API_KEY`), leída del lado del servidor. Nunca en `index.html`, nunca en un
+(`GROQ_API_KEY`), leída del lado del servidor. Nunca en `index.html`, nunca en un
 archivo versionado, nunca en un ejemplo del README, nunca pegada en un chat.
 `.env` va en `.gitignore` desde el primer commit. Si una clave se expone alguna vez,
 se revoca y se genera otra: no alcanza con borrarla de donde quedó.

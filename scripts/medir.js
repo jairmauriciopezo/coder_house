@@ -21,12 +21,18 @@ const FALSOS_POSITIVOS_POR_CADA_20 = 1;
 
 // ── Argumentos ───────────────────────────────────────────────────────────────
 
+// Pausa entre casos. El plan gratuito del proveedor limita los tokens por minuto,
+// y una tanda de 18 casos seguidos lo agota a mitad de camino. Sin esta pausa la
+// medición queda incompleta, que es peor que tardar unos minutos.
+const PAUSA_ENTRE_CASOS_MS = 9000;
+
 function leerArgumentos(argv) {
-  const opciones = { repeticiones: 1, caso: null };
+  const opciones = { repeticiones: 1, caso: null, pausa: PAUSA_ENTRE_CASOS_MS };
 
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--repeticiones") opciones.repeticiones = Math.max(1, Number(argv[++i]) || 1);
     else if (argv[i] === "--caso") opciones.caso = argv[++i];
+    else if (argv[i] === "--pausa") opciones.pausa = Math.max(0, Number(argv[++i]) * 1000 || 0);
   }
 
   return opciones;
@@ -109,8 +115,8 @@ const DESCRIPCION = {
 async function principal() {
   const opciones = leerArgumentos(process.argv.slice(2));
 
-  if (!process.env.GEMINI_API_KEY) {
-    console.error("Falta GEMINI_API_KEY.");
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+    console.error("Falta GROQ_API_KEY.");
     console.error("Corré:  node --env-file=.env scripts/medir.js");
     process.exit(1);
   }
@@ -134,7 +140,8 @@ async function principal() {
 
   const resultados = [];
 
-  for (const caso of casos) {
+  for (const [indice, caso] of casos.entries()) {
+    if (indice > 0) await esperar(opciones.pausa);
     resultados.push(await medirCaso(caso, opciones));
   }
 
@@ -146,7 +153,8 @@ async function principal() {
     console.log(`\n  Reintentando ${pasajeros.length} casos que la API no pudo atender…\n`);
 
     for (const viejo of pasajeros) {
-      await esperar(1500);
+      // Pausa más larga en la segunda vuelta: si cayeron fue por falta de cupo.
+      await esperar(opciones.pausa * 2 + 3000);
       const nuevo = await medirCaso(viejo.caso, opciones);
       resultados[resultados.indexOf(viejo)] = nuevo;
     }
